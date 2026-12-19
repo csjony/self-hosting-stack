@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+init_config:
+
+instances:
+  - nginx_status_url: http://127.0.0.1/nginx_status
+
+logs:
+{% for site in nginx_sites %}
+  - type: file
+    path: /var/log/nginx/{{ site.server_name }}.access.log
+    service: {{ site.server_name }}
+    source: nginx
+  - type: file
+    path: /var/log/nginx/{{ site.server_name }}.error.log
+    service: {{ site.server_name }}
+    source: nginx
+{% endfor %}

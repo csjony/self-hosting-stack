@@ -1,0 +1,19 @@
+---
+# Addresses come from `terraform output addresses` in terraform/proxmox.
+all:
+  vars:
+    ansible_user: admin
+    ansible_become: true
+  children:
+    web:
+      hosts:
+        web:
+          ansible_host: 10.0.10.11
+    app:
+      hosts:
+        app:
+          ansible_host: 10.0.10.12
+    db:
+      hosts:
+        db:
+          ansible_host: 10.0.10.13

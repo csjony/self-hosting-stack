@@ -1,0 +1,3 @@
+---
+# The tunnel token from the Cloudflare dashboard or API, kept in Ansible Vault.
+cloudflared_tunnel_token: ""

@@ -1,0 +1,35 @@
+---
+- name: Install Certbot
+  ansible.builtin.apt:
+    name: certbot
+    state: present
+
+- name: Check the contact email is set
+  ansible.builtin.assert:
+    that: certbot_email | length > 0
+    fail_msg: Set certbot_email so Let's Encrypt can warn about expiring certificates.
+
+- name: Issue a certificate for each site (HTTP-01 through the Nginx webroot)
+  ansible.builtin.command:
+    argv: >-
+      {{ ['certbot', 'certonly', '--webroot', '-w', '/var/www/acme', '-d', item.server_name,
+          '--email', certbot_email, '--agree-tos', '--non-interactive', '--keep-until-expiring']
+         + (['--staging'] if certbot_staging else []) }}
+    creates: "/etc/letsencrypt/live/{{ item.server_name }}/fullchain.pem"
+  loop: "{{ nginx_sites }}"
+
+- name: Reload Nginx after each renewal
+  ansible.builtin.copy:
+    dest: /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+    content: |
+      #!/bin/sh
+      nginx -t && systemctl reload nginx
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Renew twice a day (the systemd timer from the certbot package)
+  ansible.builtin.service:
+    name: certbot.timer
+    state: started
+    enabled: true

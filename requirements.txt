@@ -1,0 +1,3 @@
+ansible>=13
+ansible-lint>=26
+yamllint>=1.35

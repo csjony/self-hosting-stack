@@ -1,0 +1,10 @@
+---
+base_packages:
+  - ufw
+  - fail2ban
+  - unattended-upgrades
+  - qemu-guest-agent
+  - curl
+  - jq
+base_web_only_from_cloudflare: false
+base_cloudflare_ipv4_url: https://www.cloudflare.com/ips-v4

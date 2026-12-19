@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+api_key: {{ datadog_api_key }}
+site: {{ datadog_site }}
+hostname: {{ inventory_hostname }}
+env: {{ datadog_env }}
+tags:
+  - role:{{ group_names | first | default('none') }}
+logs_enabled: true
+process_config:
+  process_collection:
+    enabled: true

@@ -1,0 +1,4 @@
+---
+certbot_email: ""
+# Let's Encrypt's staging server for practice runs, so rate limits aren't spent.
+certbot_staging: false

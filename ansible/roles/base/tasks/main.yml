@@ -1,0 +1,87 @@
+---
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Set the timezone
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Start the QEMU guest agent, so Proxmox can see the VM's address and shut it down cleanly
+  ansible.builtin.service:
+    name: qemu-guest-agent
+    state: started
+    enabled: true
+
+- name: Turn on automatic security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Harden SSH (keys only, no root login)
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      X11Forwarding no
+      MaxAuthTries 3
+      AllowUsers {{ admin_user }}
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload ssh
+
+- name: Allow SSH from trusted networks only
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    src: "{{ item }}"
+  loop: "{{ ssh_allowed_cidrs }}"
+
+- name: Read Cloudflare's published address ranges
+  ansible.builtin.uri:
+    url: "{{ base_cloudflare_ipv4_url }}"
+    return_content: true
+  register: base_cloudflare_ranges
+  when: base_web_only_from_cloudflare
+  check_mode: false
+
+- name: Allow HTTP(S) from Cloudflare only
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.1 }}"
+    proto: tcp
+    src: "{{ item.0 }}"
+  loop: "{{ base_cloudflare_ranges.content.split() | product(['80', '443']) | list }}"
+  when: base_web_only_from_cloudflare
+
+- name: Deny everything else coming in, then turn the firewall on
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+
+- name: Ban repeated SSH failures
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/jail.d/sshd.local
+    content: |
+      [sshd]
+      enabled = true
+      maxretry = 5
+      bantime = 1h
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban

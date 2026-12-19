@@ -1,0 +1,18 @@
+---
+- name: Harden every host
+  hosts: all
+  roles:
+    - base
+    - datadog
+
+- name: Reverse proxy with TLS
+  hosts: web
+  roles:
+    - nginx
+    - certbot
+    - cloudflared
+  tasks:
+    # Second pass: sites that just got a Let's Encrypt certificate switch to it.
+    - name: Point Nginx at the issued certificates
+      ansible.builtin.include_role:
+        name: nginx

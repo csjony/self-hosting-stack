@@ -1,0 +1,48 @@
+---
+# Renders the Nginx role's templates with sample values into ./build/nginx, so CI can
+# check the real output with `nginx -t`.
+- name: Render Nginx templates for testing
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    out: "{{ playbook_dir }}/../build/nginx"
+    nginx_client_max_body_size: 10m
+    nginx_sites:
+      - server_name: www.example.com
+        upstream: http://10.0.10.12:3000
+      - server_name: app.example.com
+        upstream: http://10.0.10.12:8080
+        rate_limit_per_second: 20
+    # One site with an issued certificate and one without, to test both branches.
+    nginx_certs:
+      results:
+        - item: { server_name: www.example.com }
+          stat: { exists: true }
+        - item: { server_name: app.example.com }
+          stat: { exists: false }
+    base_cloudflare_ranges:
+      content: "173.245.48.0/20\n103.21.244.0/22\n"
+  tasks:
+    - name: Create output folders
+      ansible.builtin.file:
+        path: "{{ out }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [conf.d, sites]
+
+    - name: Render shared config
+      ansible.builtin.template:
+        src: "../ansible/roles/nginx/templates/{{ item.src }}"
+        dest: "{{ out }}/conf.d/{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - { src: hardening.conf.j2, dest: 00-hardening.conf }
+        - { src: cloudflare-realip.conf.j2, dest: 01-cloudflare-realip.conf }
+
+    - name: Render sites
+      ansible.builtin.template:
+        src: ../ansible/roles/nginx/templates/site.conf.j2
+        dest: "{{ out }}/sites/{{ item.server_name }}.conf"
+        mode: "0644"
+      loop: "{{ nginx_sites }}"

@@ -1,0 +1,28 @@
+---
+- name: Skip the tunnel when no token is set
+  ansible.builtin.meta: end_role
+  when: cloudflared_tunnel_token | length == 0
+
+- name: Add Cloudflare's package signing key
+  ansible.builtin.get_url:
+    url: https://pkg.cloudflare.com/cloudflare-main.gpg
+    dest: /usr/share/keyrings/cloudflare-main.gpg
+    mode: "0644"
+
+- name: Add the cloudflared repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared {{ ansible_facts['distribution_release'] }} main"
+    filename: cloudflared
+    state: present
+
+- name: Install cloudflared
+  ansible.builtin.apt:
+    name: cloudflared
+    state: present
+    update_cache: true
+
+- name: Install the tunnel as a service (dials out; no inbound ports)
+  ansible.builtin.command:
+    argv: [cloudflared, service, install, "{{ cloudflared_tunnel_token }}"]
+    creates: /etc/systemd/system/cloudflared.service
+  no_log: true

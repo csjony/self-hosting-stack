@@ -1,0 +1,11 @@
+---
+certbot_email: ops@example.com
+# Each site: the public name, where Nginx sends requests, and optional rate limit.
+nginx_sites:
+  - server_name: www.example.com
+    upstream: http://10.0.10.12:3000
+  - server_name: app.example.com
+    upstream: http://10.0.10.12:8080
+    rate_limit_per_second: 20
+# The web host only takes HTTP(S) from Cloudflare, so nobody can bypass its proxy and WAF.
+base_web_only_from_cloudflare: true

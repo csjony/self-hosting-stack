@@ -1,0 +1,3 @@
+---
+nginx_sites: []
+nginx_client_max_body_size: 10m

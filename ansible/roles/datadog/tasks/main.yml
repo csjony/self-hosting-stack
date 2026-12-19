@@ -1,0 +1,56 @@
+---
+- name: Skip the Datadog agent when no API key is set
+  ansible.builtin.meta: end_role
+  when: datadog_api_key | length == 0
+
+- name: Add Datadog's signing key
+  ansible.builtin.get_url:
+    url: https://keys.datadoghq.com/DATADOG_APT_KEY_CURRENT.public
+    dest: /usr/share/keyrings/datadog-archive-keyring.asc
+    mode: "0644"
+
+- name: Add the Datadog apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/datadog-archive-keyring.asc] https://apt.datadoghq.com/ stable 7"
+    filename: datadog
+    state: present
+
+- name: Install the agent
+  ansible.builtin.apt:
+    name: datadog-agent
+    state: present
+    update_cache: true
+
+- name: Agent settings
+  ansible.builtin.template:
+    src: datadog.yaml.j2
+    dest: /etc/datadog-agent/datadog.yaml
+    owner: dd-agent
+    group: dd-agent
+    mode: "0640"
+  no_log: true
+  notify: Restart datadog-agent
+
+- name: Nginx metrics and logs on web hosts
+  ansible.builtin.template:
+    src: nginx.d.conf.yaml.j2
+    dest: /etc/datadog-agent/conf.d/nginx.d/conf.yaml
+    owner: dd-agent
+    group: dd-agent
+    mode: "0640"
+  when: "'web' in group_names"
+  notify: Restart datadog-agent
+
+- name: Let the agent read Nginx logs
+  ansible.builtin.user:
+    name: dd-agent
+    groups: adm
+    append: true
+  when: "'web' in group_names"
+  notify: Restart datadog-agent
+
+- name: Start the agent
+  ansible.builtin.service:
+    name: datadog-agent
+    state: started
+    enabled: true

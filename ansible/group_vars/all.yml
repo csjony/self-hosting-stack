@@ -1,0 +1,8 @@
+---
+admin_user: admin
+timezone: Etc/UTC
+# Only these networks may reach SSH. The office or VPN range, never 0.0.0.0/0.
+ssh_allowed_cidrs:
+  - 10.0.0.0/8
+datadog_site: datadoghq.eu
+# Set in an Ansible Vault file, never in plain text: datadog_api_key

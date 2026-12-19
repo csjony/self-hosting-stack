@@ -1,0 +1,4 @@
+proxmox_endpoint = "https://pve.example.internal:8006/"
+node_name        = "pve"
+gateway          = "10.0.10.1"
+ssh_public_key   = "ssh-ed25519 AAAA... admin@laptop"

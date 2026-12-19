@@ -1,0 +1,57 @@
+# {{ ansible_managed }}
+{% set id = item.server_name | replace('.', '_') | replace('-', '_') %}
+{% set issued = (nginx_certs.results | selectattr('item.server_name', 'equalto', item.server_name) | first).stat.exists %}
+upstream {{ id }} {
+    server {{ item.upstream | regex_replace('^https?://', '') }};
+    keepalive 16;
+}
+{% if item.rate_limit_per_second is defined %}
+limit_req_zone $binary_remote_addr zone={{ id }}:10m rate={{ item.rate_limit_per_second }}r/s;
+{% endif %}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ item.server_name }};
+    location /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    # Ubuntu 24.04 ships Nginx 1.24, which takes http2 on the listen line.
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name {{ item.server_name }};
+
+{% if issued %}
+    ssl_certificate     /etc/letsencrypt/live/{{ item.server_name }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ item.server_name }}/privkey.pem;
+{% else %}
+    # Until Certbot has issued the real certificate, a self-signed one keeps Nginx starting.
+    ssl_certificate     /etc/ssl/certs/ssl-cert-snakeoil.pem;
+    ssl_certificate_key /etc/ssl/private/ssl-cert-snakeoil.key;
+{% endif %}
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    access_log /var/log/nginx/{{ item.server_name }}.access.log main_json;
+    error_log  /var/log/nginx/{{ item.server_name }}.error.log warn;
+
+    location = /nginx_status { stub_status; access_log off; allow 127.0.0.1; deny all; }
+
+    location / {
+        limit_req zone={{ id if item.rate_limit_per_second is defined else 'perip' }} burst=20 nodelay;
+        proxy_pass http://{{ id }};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 60s;
+    }
+}

@@ -1,0 +1,4 @@
+---
+datadog_site: datadoghq.com
+datadog_api_key: ""
+datadog_env: production
