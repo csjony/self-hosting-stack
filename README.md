@@ -4,6 +4,8 @@ A small self-hosted setup, written as code from the hypervisor up: **Proxmox VE*
 
 > Portfolio project, built with AI-assisted engineering. Every value here (addresses, domains, ids) is an example.
 
+**[See it run](https://csjony.github.io/self-hosting-stack/)**: CI renders the Nginx config from the Ansible templates, starts Nginx with it and sends real requests: the HTTPS redirect, security headers, the rate limit, the JSON access log and a forged client IP being ignored.
+
 ## What it shows
 
 - **Proxmox VE / KVM.** `scripts/make-cloudinit-template.sh` turns an Ubuntu cloud image into a VM template with `qm` (q35, VirtIO SCSI, QEMU guest agent). Terraform (`bpg/proxmox`) clones it into the web, app and database VMs with static addresses and SSH keys through cloud-init. `scripts/backup-vms.sh` takes nightly `vzdump` snapshots of tagged VMs and keeps the last N.
