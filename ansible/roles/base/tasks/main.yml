@@ -27,6 +27,16 @@
     group: root
     mode: "0644"
 
+# sshd -t (the check below) needs this, and on Ubuntu 24.04 it only appears once sshd has
+# started, which socket activation delays until the first connection.
+- name: Make sure sshd's privilege separation directory exists
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Harden SSH (keys only, no root login)
   ansible.builtin.copy:
     dest: /etc/ssh/sshd_config.d/10-hardening.conf
