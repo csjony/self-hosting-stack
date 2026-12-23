@@ -47,6 +47,7 @@ for f in "$src"/conf.d/*.conf "$src"/sites/*.conf; do
     -e "s#/var/www/acme#$prefix/acme#" \
     -e "s#10\.0\.10\.12:[0-9]+#127.0.0.1:3000#" \
     -e '/listen \[::\]/d' \
+    -e 's/listen 443 /listen 8443 /; s/listen 443;/listen 8443;/; s/listen 80;/listen 8080;/; s/listen 80 /listen 8080 /' \
     "$f" > "$prefix/$(basename "$(dirname "$f")")/$(basename "$f")"
 done
 
@@ -66,7 +67,9 @@ CONF
 nginx -p "$prefix" -c "$prefix/nginx.conf"
 sleep 1
 
-site=(--noproxy '*' --resolve www.example.com:80:127.0.0.1 --resolve www.example.com:443:127.0.0.1 -k -s)
+# The server listens on 8080 and 8443 so nothing else on the machine gets in the way;
+# --connect-to keeps the real names and ports in every request and redirect.
+site=(--noproxy '*' --connect-to www.example.com:80:127.0.0.1:8080 --connect-to www.example.com:443:127.0.0.1:8443 -k -s)
 {
   echo "\$ nginx -v"
   nginx -v 2>&1
@@ -91,7 +94,7 @@ site=(--noproxy '*' --resolve www.example.com:80:127.0.0.1 --resolve www.example
   echo "$codes" | sort | uniq -c | sed -E 's/^ +//; s/^([0-9]+) ([0-9]+)/\2: \1 requests/'
   echo
   echo "\$ curl https://www.example.com/nginx_status   # from the server itself; anyone else gets 403"
-  curl -s --noproxy '*' --resolve www.example.com:443:127.0.0.1 -k "https://www.example.com/nginx_status"
+  curl -s --noproxy '*' --connect-to www.example.com:443:127.0.0.1:8443 -k "https://www.example.com/nginx_status"
 } > "$out" 2>&1
 
 cat "$out"
@@ -100,6 +103,6 @@ cat "$out"
 if [[ -n "${TESTSSL_JSON:-}" ]]; then
   rm -f "$TESTSSL_JSON"
   testssl --quiet --color 0 --warnings off --ip 127.0.0.1 --add-ca "$prefix/certs/ca.pem" \
-    --jsonfile-pretty "$TESTSSL_JSON" https://www.example.com/ > "${TESTSSL_JSON%.json}.txt" 2>&1 || true
+    --jsonfile-pretty "$TESTSSL_JSON" https://www.example.com:8443/ > "${TESTSSL_JSON%.json}.txt" 2>&1 || true
   grep -E 'Overall Grade|Grade cap' "${TESTSSL_JSON%.json}.txt" || true
 fi

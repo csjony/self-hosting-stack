@@ -26,6 +26,7 @@ jobs:
       - name: Render the Nginx config from the Ansible templates, run it and scan its TLS
         run: |
           sudo systemctl stop nginx || true
+          sudo ss -ltnp | grep -E ':(80|443|8080|8443) ' || true
           (cd tests && ansible-playbook render-nginx.yml)
           sudo TESTSSL_JSON="$PWD/testssl.json" demo/run-nginx.sh build/nginx "$PWD/run.txt"
           grep -q "429:" run.txt
