@@ -22,15 +22,18 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nginx
-      - name: Render the Nginx config from the Ansible templates and run it
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nginx testssl.sh netcat-openbsd
+      - name: Render the Nginx config from the Ansible templates, run it and scan its TLS
         run: |
           sudo systemctl stop nginx || true
           (cd tests && ansible-playbook render-nginx.yml)
-          sudo demo/run-nginx.sh build/nginx "$PWD/run.txt"
+          sudo TESTSSL_JSON="$PWD/testssl.json" demo/run-nginx.sh build/nginx "$PWD/run.txt"
           grep -q "429:" run.txt
+          grep -q '"overall_grade"' testssl.json
+      - name: Harden a fresh Ubuntu server with the roles, and audit it
+        run: tests/converge.sh evidence
       - name: Build the page
-        run: python3 demo/build.py site run.txt
+        run: python3 demo/build.py site run.txt testssl.json evidence
       - name: Publish to GitHub Pages
         if: github.ref == 'refs/heads/main'
         run: |

@@ -15,6 +15,7 @@
     name: qemu-guest-agent
     state: started
     enabled: true
+  when: ansible_facts.virtualization_type == "kvm" # only a VM has the agent's device
 
 - name: Turn on automatic security updates
   ansible.builtin.copy:
@@ -34,7 +35,12 @@
       PasswordAuthentication no
       KbdInteractiveAuthentication no
       X11Forwarding no
+      AllowTcpForwarding no
+      AllowAgentForwarding no
       MaxAuthTries 3
+      LoginGraceTime 30
+      ClientAliveInterval 300
+      ClientAliveCountMax 2
       AllowUsers {{ admin_user }}
     owner: root
     group: root
@@ -73,12 +79,19 @@
     policy: deny
     direction: incoming
 
+- name: Keep fail2ban running
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true
+
 - name: Ban repeated SSH failures
   ansible.builtin.copy:
     dest: /etc/fail2ban/jail.d/sshd.local
     content: |
       [sshd]
       enabled = true
+      backend = systemd
       maxretry = 5
       bantime = 1h
     owner: root

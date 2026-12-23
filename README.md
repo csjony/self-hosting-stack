@@ -4,7 +4,7 @@ A small self-hosted setup, written as code from the hypervisor up: **Proxmox VE*
 
 > Portfolio project, built with AI-assisted engineering. Every value here (addresses, domains, ids) is an example.
 
-**[See it run](https://csjony.github.io/self-hosting-stack/)**: CI renders the Nginx config from the Ansible templates, starts Nginx with it and sends real requests: the HTTPS redirect, security headers, the rate limit, the JSON access log and a forged client IP being ignored.
+**[See it run](https://csjony.github.io/self-hosting-stack/)**: CI applies the real Ansible roles to a fresh Ubuntu 24.04 server (a systemd container), audits it with Lynis before and after, and runs the roles a second time to prove they change nothing. It renders the Nginx config, scans its TLS with testssl.sh (grade A+, every known TLS attack checked), and sends real requests: the HTTPS redirect, security headers, the rate limit, the JSON access log and a forged client IP being ignored.
 
 ## What it shows
 
@@ -12,7 +12,9 @@ A small self-hosted setup, written as code from the hypervisor up: **Proxmox VE*
 - **Cloudflare.** Terraform sets proxied DNS records, Full (strict) TLS, HTTPS-only and TLS 1.2+ on the zone, and a Cloudflare Tunnel that publishes internal tools with no open ports. The web host's firewall accepts HTTP(S) only from Cloudflare's published ranges, so nobody can go around the proxy.
 - **Nginx.** One template per site: HTTP to HTTPS redirect, HTTP/2, HSTS and security headers, per-IP rate limits, WebSocket upgrades, keep-alive upstreams, JSON access logs, real client IPs from Cloudflare, and a local-only status page for monitoring.
 - **SSL with Certbot.** Certificates through the HTTP-01 webroot. Nginx starts on a self-signed placeholder, switches once the certificate exists, and reloads after each automatic renewal.
-- **Hardening.** Ansible's `base` role: key-only SSH with no root login (checked with `sshd -t` before it's applied), UFW deny-by-default, fail2ban, automatic security updates.
+- **Hardening.** Ansible's `base` role: key-only SSH with no root login, no forwarding and short timeouts (checked with `sshd -t` before it's applied), UFW deny-by-default with SSH only from trusted networks, fail2ban reading the systemd journal (Ubuntu 24.04 has no auth.log), automatic security updates.
+- **TLS that grades A+.** Mozilla's intermediate profile: TLS 1.2 and 1.3 only, AEAD ciphers with forward secrecy, HSTS, and security headers including a Permissions-Policy.
+- **Proven on a real server.** CI converges a fresh Ubuntu container with the roles, checks the result (firewall, effective SSH settings, fail2ban, `nginx -t`, an SSH audit, and that SSH from an untrusted network gets no answer), and fails if a second run changes anything.
 - **Datadog.** The agent with host metrics, the Nginx integration and Nginx log collection, its API key kept in Ansible Vault.
 - **Checked in CI.** `terraform validate` for both modules, `ansible-lint` (production profile) and a syntax check, yamllint, ShellCheck, and `nginx -t` on both the sample config and the config the Ansible templates actually render.
 

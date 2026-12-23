@@ -1,0 +1,18 @@
+---
+# Applies the real roles to the CI container, as site.yml would to a web VM. Datadog,
+# Certbot and the Cloudflare tunnel need accounts, so they're left out; Nginx keeps its
+# self-signed placeholder certificate.
+- name: Harden a fresh server and put Nginx on it
+  hosts: target
+  vars:
+    admin_user: admin
+    timezone: Etc/UTC
+    ssh_allowed_cidrs:
+      - 10.0.0.0/8
+    base_web_only_from_cloudflare: false
+    nginx_sites:
+      - server_name: www.example.com
+        upstream: http://127.0.0.1:3000
+  roles:
+    - base
+    - nginx

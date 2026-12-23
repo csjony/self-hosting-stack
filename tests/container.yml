@@ -1,0 +1,10 @@
+---
+# A fresh Ubuntu 24.04 server for CI: a systemd container started by the workflow, reached
+# through Docker rather than SSH.
+all:
+  children:
+    web:
+      hosts:
+        target:
+          ansible_connection: community.docker.docker
+          ansible_python_interpreter: /usr/bin/python3

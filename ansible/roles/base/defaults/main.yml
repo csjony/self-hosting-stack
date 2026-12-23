@@ -1,7 +1,9 @@
 ---
 base_packages:
+  - openssh-server
   - ufw
   - fail2ban
+  - python3-systemd # lets fail2ban read the journal; Ubuntu 24.04 has no auth.log by default
   - unattended-upgrades
   - qemu-guest-agent
   - curl

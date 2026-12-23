@@ -10,8 +10,16 @@ src="$(cd "${1:?usage: $0 <config dir> <transcript>}" && pwd)"
 out="$2"
 prefix="$(mktemp -d)"
 mkdir -p "$prefix"/{conf.d,sites,certs,logs,acme}
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=example.com" \
-  -keyout "$prefix/certs/key.pem" -out "$prefix/certs/cert.pem" 2>/dev/null
+# A throwaway certificate authority and a certificate for the sites, in place of Let's
+# Encrypt, so a TLS scanner can trust the chain and grade the server's own settings.
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=Demo CA" \
+  -keyout "$prefix/certs/ca.key" -out "$prefix/certs/ca.pem" 2>/dev/null
+openssl req -newkey rsa:2048 -nodes -subj "/CN=www.example.com" \
+  -keyout "$prefix/certs/key.pem" -out "$prefix/certs/site.csr" 2>/dev/null
+openssl x509 -req -in "$prefix/certs/site.csr" -CA "$prefix/certs/ca.pem" -CAkey "$prefix/certs/ca.key" \
+  -CAcreateserial -days 1 -out "$prefix/certs/leaf.pem" \
+  -extfile <(printf 'subjectAltName=DNS:www.example.com,DNS:app.example.com\nextendedKeyUsage=serverAuth\n') 2>/dev/null
+cat "$prefix/certs/leaf.pem" "$prefix/certs/ca.pem" > "$prefix/certs/cert.pem"
 
 # The upstream app: answers every request with a short JSON body.
 python3 -c '
@@ -87,3 +95,11 @@ site=(--noproxy '*' --resolve www.example.com:80:127.0.0.1 --resolve www.example
 } > "$out" 2>&1
 
 cat "$out"
+
+# With TESTSSL_JSON set, also scan the HTTPS site the way an outside TLS checker would.
+if [[ -n "${TESTSSL_JSON:-}" ]]; then
+  rm -f "$TESTSSL_JSON"
+  testssl --quiet --color 0 --warnings off --ip 127.0.0.1 --add-ca "$prefix/certs/ca.pem" \
+    --jsonfile-pretty "$TESTSSL_JSON" https://www.example.com/ > "${TESTSSL_JSON%.json}.txt" 2>&1 || true
+  grep -E 'Overall Grade|Grade cap' "${TESTSSL_JSON%.json}.txt" || true
+fi

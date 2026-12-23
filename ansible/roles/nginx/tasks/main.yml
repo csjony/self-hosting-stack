@@ -59,3 +59,9 @@
     state: link
   loop: "{{ nginx_sites }}"
   notify: Reload nginx
+
+- name: Keep Nginx running
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

@@ -1,8 +1,10 @@
 ---
+# Ubuntu 24.04 starts sshd from a socket, so it may not be running yet; restarting works
+# either way and leaves open sessions alone.
 - name: Reload ssh
   ansible.builtin.service:
     name: ssh
-    state: reloaded
+    state: restarted
 
 - name: Restart fail2ban
   ansible.builtin.service:
