@@ -1,10 +1,48 @@
-# self-hosting-stack
+<div align="center">
 
-A small self-hosted setup, written as code from the hypervisor up: **Proxmox VE** virtual machines on **KVM/QEMU**, **Nginx** as the reverse proxy with **Let's Encrypt** certificates from **Certbot**, **Cloudflare** in front (DNS, proxy, TLS settings and a tunnel), and **Datadog** for metrics and logs.
+# Self-hosting stack
 
-> Portfolio project, built with AI-assisted engineering. Every value here (addresses, domains, ids) is an example.
+**Servers as code from the hypervisor up: Proxmox VMs from Terraform, hardened by Ansible, Nginx with Let's Encrypt behind Cloudflare, audited on every push.**
 
-**[See it run](https://csjony.github.io/self-hosting-stack/)**: CI applies the real Ansible roles to a fresh Ubuntu 24.04 server (a systemd container), audits it with Lynis before and after, and runs the roles a second time to prove they change nothing. It renders the Nginx config, scans its TLS with testssl.sh (grade A+, every known TLS attack checked), and sends real requests: the HTTPS redirect, security headers, the rate limit, the JSON access log and a forged client IP being ignored.
+<p><a href="https://csjony.github.io/self-hosting-stack/"><img alt="See it run" src="https://img.shields.io/badge/See%20it%20run-audited%20in%20CI-1e293b?style=for-the-badge"></a></p>
+
+<p><a href="https://github.com/csjony/self-hosting-stack/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/csjony/self-hosting-stack/actions/workflows/ci.yml/badge.svg"></a>
+<a href="https://github.com/csjony/self-hosting-stack/actions/workflows/pages.yml"><img alt="Demo site build" src="https://github.com/csjony/self-hosting-stack/actions/workflows/pages.yml/badge.svg"></a><br>
+<img alt="Ansible" src="https://img.shields.io/badge/Ansible-EE0000?style=flat-square&logo=ansible&logoColor=white">
+<img alt="Terraform" src="https://img.shields.io/badge/Terraform-844FBA?style=flat-square&logo=terraform&logoColor=white">
+<img alt="Proxmox VE" src="https://img.shields.io/badge/Proxmox%20VE-E57000?style=flat-square&logo=proxmox&logoColor=white">
+<img alt="Nginx" src="https://img.shields.io/badge/Nginx-009639?style=flat-square&logo=nginx&logoColor=white">
+<img alt="Cloudflare" src="https://img.shields.io/badge/Cloudflare-F38020?style=flat-square&logo=cloudflare&logoColor=white">
+<img alt="Lynis" src="https://img.shields.io/badge/Lynis-1F2937?style=flat-square">
+<img alt="testssl.sh" src="https://img.shields.io/badge/testssl.sh-1F2937?style=flat-square">
+<img alt="license MIT" src="https://img.shields.io/badge/license%20MIT-64748b?style=flat-square"></p>
+
+</div>
+
+> Portfolio project, built with AI-assisted engineering. I designed it, reviewed every file and can walk through any part of it. Every value here (addresses, domains, ids) is an example.
+
+![Self-hosting stack walkthrough: the scorecard, the hardened server, the TLS scan and real requests](docs/walkthrough.gif)
+
+On every push CI applies the real Ansible roles to a fresh Ubuntu 24.04 server, audits it with Lynis before and after, runs the roles again to prove they change nothing, checks SSH with ssh-audit, and scans the Nginx TLS setup with testssl.sh.
+
+## For reviewers
+
+**What it shows, in 30 seconds**
+
+- Hardening you can verify: keys-only SSH with modern algorithms only, a default-deny firewall, fail2ban and automatic security updates, with before-and-after Lynis scores.
+- Idempotent Ansible that passes ansible-lint's production profile; a second run must report zero changes.
+- Nginx with TLS 1.2 and 1.3 only, HSTS and security headers, real client IPs only from Cloudflare's ranges, rate limits and JSON access logs.
+- Terraform for Proxmox VMs from a cloud-init template and for Cloudflare DNS, TLS settings and a tunnel.
+
+**Code worth reading**
+
+| File | Why |
+| --- | --- |
+| [`ansible/roles/base/tasks/main.yml`](ansible/roles/base/tasks/main.yml) | SSH, firewall, fail2ban and updates |
+| [`ansible/roles/nginx/templates/hardening.conf.j2`](ansible/roles/nginx/templates/hardening.conf.j2) | TLS, headers and rate limits |
+| [`ansible/roles/nginx/templates/cloudflare-realip.conf.j2`](ansible/roles/nginx/templates/cloudflare-realip.conf.j2) | Trusting client IPs only from Cloudflare |
+| [`tests/converge.sh`](tests/converge.sh) | The CI run: harden, audit, run again, check |
+| [`terraform/proxmox/main.tf`](terraform/proxmox/main.tf) | VMs from a cloud-init template |
 
 ## What it shows
 
