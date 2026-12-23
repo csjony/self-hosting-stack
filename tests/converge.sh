@@ -11,7 +11,9 @@ mkdir -p "$out"
 image=geerlingguy/docker-ubuntu2404-ansible:latest
 
 docker rm -f target >/dev/null 2>&1 || true
+# IPv6 on, as on a real server: the Nginx sites listen on [::] too.
 docker run -d --name target --privileged --cgroupns=host \
+  --sysctl net.ipv6.conf.all.disable_ipv6=0 \
   -v /sys/fs/cgroup:/sys/fs/cgroup:rw "$image" >/dev/null
 for _ in $(seq 30); do
   docker exec target systemctl is-system-running 2>/dev/null | grep -qE 'running|degraded' && break
@@ -28,7 +30,11 @@ docker exec target bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive
 echo "before: $(audit before)"
 
 export ANSIBLE_ROLES_PATH="$PWD/ansible/roles" ANSIBLE_FORCE_COLOR=0 ANSIBLE_NOCOLOR=1
-ansible-playbook -i tests/container.yml tests/converge.yml | tee "$out/converge-1.txt"
+if ! ansible-playbook -i tests/container.yml tests/converge.yml | tee "$out/converge-1.txt"; then
+  docker exec target nginx -t || true
+  docker exec target journalctl -u nginx --no-pager -n 20 || true
+  exit 1
+fi
 # Run again: a correct role changes nothing the second time.
 ansible-playbook -i tests/container.yml tests/converge.yml | tee "$out/converge-2.txt"
 grep -qE 'target +: ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' "$out/converge-2.txt"
