@@ -10,6 +10,16 @@
   loop: "{{ nginx_sites }}"
   register: nginx_certs
 
+# Ubuntu's nginx.conf sets its own TLS protocols and cipher preference, which would
+# clash with (and loosen) the ones below, so they're taken out.
+- name: Leave TLS settings to the hardening file
+  ansible.builtin.lineinfile:
+    path: /etc/nginx/nginx.conf
+    regexp: '^\s*{{ item }}\s'
+    state: absent
+  loop: [ssl_protocols, ssl_prefer_server_ciphers]
+  notify: Reload nginx
+
 - name: Shared hardening, TLS and proxy settings
   ansible.builtin.template:
     src: hardening.conf.j2
