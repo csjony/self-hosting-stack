@@ -12,6 +12,7 @@ $("stats").innerHTML = [
   D.tls && [`${safe}/${vulns.length}`, "known TLS attacks it isn't open to", safe === vulns.length ? "ok" : "warn"],
   before && after && [`${before.index} <small>→</small> ${after.index}`, "Lynis hardening index, before and after", "ok"],
   run2?.recap && [run2.recap.changed, "changes on the second run", run2.recap.changed === 0 ? "ok" : "warn"],
+  D.ssh_audit && [(D.ssh_audit.match(/\[fail\]/g) ?? []).length, "SSH algorithms ssh-audit fails", (D.ssh_audit.match(/\[fail\]/g) ?? []).length ? "warn" : "ok"],
   [D.tasks, `Ansible tasks in ${D.roles.length} roles`],
 ].filter(Boolean).map(([b, s, c]) => `<div class="stat ${c || ""}"><b>${b}</b><span>${esc(s)}</span></div>`).join("");
 $("facts").innerHTML = [`Ansible roles: ${D.roles.join(", ")}`, "Terraform: Proxmox VMs from a cloud-init template", "Terraform: Cloudflare DNS, TLS settings, tunnel"]
