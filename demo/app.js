@@ -22,7 +22,7 @@ $("facts").innerHTML = [`Ansible roles: ${D.roles.join(", ")}`, "Terraform: Prox
 if (before && after) {
   const bar = (label, v) => `<div class="meter"><span>${label}</span><span class="track"><i style="width:${v}%"></i></span><b>${v}</b></div>`;
   $("lynis").innerHTML = `<h3>Lynis hardening index, out of 100</h3>${bar("Before", before.index)}${bar("After", after.index)}
-    <p class="small muted">Warnings ${before.warnings.length} → ${after.warnings.length}, suggestions ${before.suggestions.length} → ${after.suggestions.length}. A container can't show everything a VM would (no kernel or boot settings of its own), so the index is lower than on a real server; the change is the point.</p>`;
+    <p class="small muted">Lynis warnings ${before.warnings.length} → ${after.warnings.length}${after.warnings.length ? ` (${after.warnings.map((w) => w.text).join("; ")})` : ""}. A container can't show everything a VM would (no kernel or boot settings of its own), so the index is lower than on a real server; the change is the point.</p>`;
   const afterIds = new Set([...after.warnings, ...after.suggestions].map((x) => x.id + x.text));
   const fixed = [...before.warnings, ...before.suggestions].filter((x) => !afterIds.has(x.id + x.text));
   $("fixed-summary").textContent = `What Lynis no longer flags (${fixed.length})`;

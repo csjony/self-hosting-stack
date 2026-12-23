@@ -6,6 +6,14 @@
     update_cache: true
     cache_valid_time: 3600
 
+# A new server starts from an image that's already behind; automatic updates take over
+# from here.
+- name: Install pending updates
+  ansible.builtin.apt:
+    upgrade: safe
+    update_cache: true
+    cache_valid_time: 3600
+
 - name: Set the timezone
   community.general.timezone:
     name: "{{ timezone }}"
