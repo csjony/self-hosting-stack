@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>self-hosting-stack: Proxmox, Nginx, Cloudflare and Datadog as code</title>
+<meta name="description" content="A self-hosted setup written as code: Proxmox VE virtual machines, Nginx with Let's Encrypt, Cloudflare in front, hardened by Ansible and monitored by Datadog.">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./">self-hosting-stack <small>servers as code</small></a>
+  <nav><a href="#server">The server</a><a href="#tls">TLS scan</a><a href="#requests">Requests</a><a href="https://github.com/csjony/self-hosting-stack">Source on GitHub</a></nav>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <h1>A self-hosted setup, written as code from the hypervisor up.</h1>
+    <p>Proxmox VE virtual machines made by Terraform from a cloud-init template, hardened by Ansible, with Nginx and Let's Encrypt in front of the apps, Cloudflare in front of Nginx, a tunnel for internal tools, and Datadog for metrics and logs.</p>
+    <div class="chips"><span class="chip">Proxmox VE / KVM</span><span class="chip">Terraform</span><span class="chip">Ansible</span><span class="chip">Nginx</span><span class="chip">Let's Encrypt / Certbot</span><span class="chip">Cloudflare + Tunnel</span><span class="chip">Datadog</span><span class="chip">UFW, fail2ban</span><span class="chip">Lynis</span><span class="chip">testssl.sh</span></div>
+  </section>
+  <div class="stats" id="stats"></div>
+  <section>
+    <h2>How it fits together</h2>
+    <div class="flow"><pre class="mermaid">
+flowchart LR
+    U([Internet]) --> CF[Cloudflare<br/>DNS, proxy, WAF, Full strict TLS]
+    CF -- "443, firewall accepts only Cloudflare's ranges" --> WEB[web VM<br/>Nginx + Certbot]
+    WEB --> APP[app VM]
+    APP --> DB[(db VM)]
+    T[cloudflared on web VM] -. tunnel, no open ports .-> CF
+    subgraph PVE [Proxmox VE host, KVM]
+      WEB
+      APP
+      DB
+    end
+    PVE -. metrics and logs .-> DD[Datadog]
+    </pre></div>
+    <div class="chips" style="margin-top:14px" id="facts"></div>
+  </section>
+
+  <section id="server" class="panel" style="margin-top:22px">
+    <h2>A fresh server, hardened by the roles</h2>
+    <p class="muted small">Proxmox and real VMs need an account, so CI starts a fresh Ubuntu 24.04 server in a container and applies the real <code>base</code> and <code>nginx</code> roles to it, the way <code>site.yml</code> does to a web VM. Lynis audits it before and after, and a second run has to change nothing.</p>
+    <div id="lynis"></div>
+    <h3>What the first run did</h3>
+    <ul class="tasks" id="tasks"></ul>
+    <p class="small" id="second"></p>
+    <h3>Checked on the server afterwards</h3>
+    <pre class="term" id="checks"></pre>
+    <details><summary>The SSH audit of the hardened server (ssh-audit)</summary><pre class="term" id="ssh"></pre></details>
+    <details><summary id="fixed-summary">What Lynis no longer flags</summary><ul class="small" id="fixed"></ul></details>
+  </section>
+
+  <section id="tls" class="panel">
+    <h2>TLS, as an outside scanner sees it</h2>
+    <p class="muted small">testssl.sh scanned the rendered Nginx config over HTTPS, grading it by SSL Labs' rating guide. A throwaway certificate authority stands in for Let's Encrypt, so the scan grades the server's own settings.</p>
+    <div class="grid two">
+      <div><h3>Protocols</h3><table><tbody id="protocols"></tbody></table><h3>Security headers</h3><table><tbody id="headers"></tbody></table></div>
+      <div><h3>Known attacks</h3><div class="vulns" id="vulns"></div><h3>What browsers and apps negotiate</h3><p class="small muted" id="clients"></p></div>
+    </div>
+  </section>
+  <section id="requests" style="margin-top:26px">
+    <h2>The Nginx config, running</h2>
+    <p class="muted">The VMs and the Cloudflare zone need real accounts, so CI runs the part that doesn't: it renders the Nginx config from the Ansible templates, starts Nginx with it (a self-signed certificate stands in for Let's Encrypt, a tiny local app for the upstream), and sends real requests. This run: <span id="when"></span>. A forged Cloudflare client IP header from outside Cloudflare's ranges is ignored, so the log keeps the real address.</p>
+    <pre class="term" id="run"></pre>
+  </section>
+</main>
+<footer class="wrap">A portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering. Every address, domain and id is an example.</footer>
+<script type="module" src="app.js"></script>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'neutral' });
+</script>
+</body>
+</html>
