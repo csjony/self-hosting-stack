@@ -19,7 +19,7 @@
 
 </div>
 
-> Portfolio project, built with AI-assisted engineering. I designed it, reviewed every file and can walk through any part of it. Every value here (addresses, domains, ids) is an example.
+> Portfolio project, built with AI-assisted engineering.. Every value here (addresses, domains, ids) is an example.
 
 ![Self-hosting stack walkthrough: the scorecard, the hardened server, the TLS scan and real requests](docs/walkthrough.gif)
 
