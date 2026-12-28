@@ -1,8 +1,10 @@
 ---
-- name: Harden every host
+- name: Harden, back up and monitor every host
   hosts: all
   roles:
     - base
+    - hardening
+    - backup
     - datadog
 
 - name: Reverse proxy with TLS

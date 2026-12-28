@@ -1,0 +1,14 @@
+---
+# Nightly, encrypted, deduplicated backups with restic. The repository can be a local
+# disk, SFTP, or any S3-compatible store (Backblaze B2, Wasabi, MinIO, AWS S3).
+backup_repository: /var/backups/restic
+# Set in Ansible Vault, never in plain text. Without it nobody, including you, can restore.
+backup_password: "{{ vault_backup_password }}"
+# For an S3-compatible repository: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (in Vault too).
+backup_environment: {}
+backup_paths: [/etc, /var/www, /srv, /home]
+backup_exclude: ["/home/*/.cache", "*.tmp"]
+# Run before each backup, e.g. a database dump into a backed-up folder.
+backup_pre_commands: []
+backup_schedule: "*-*-* 02:30:00"
+backup_keep: {daily: 7, weekly: 4, monthly: 6}

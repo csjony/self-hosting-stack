@@ -1,0 +1,15 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Nightly backup: run the pre-commands, back up, apply retention, and check a sample of
+# the stored data so a broken repository is noticed before a restore is ever needed.
+set -euo pipefail
+set -a; . /etc/restic/restic.env; set +a
+
+{% for cmd in backup_pre_commands %}
+{{ cmd }}
+{% endfor %}
+restic backup --files-from /etc/restic/include --exclude-file /etc/restic/exclude \
+  --one-file-system --tag nightly --host "$(hostname)"
+restic forget --tag nightly --prune \
+  --keep-daily {{ backup_keep.daily }} --keep-weekly {{ backup_keep.weekly }} --keep-monthly {{ backup_keep.monthly }}
+restic check --read-data-subset=5%

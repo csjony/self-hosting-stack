@@ -1,0 +1,81 @@
+---
+- name: Install restic
+  ansible.builtin.apt:
+    name: restic
+    state: present
+
+- name: Settings folder for root only
+  ansible.builtin.file:
+    path: /etc/restic
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Keep the repository password readable by root only
+  ansible.builtin.copy:
+    dest: /etc/restic/password
+    content: "{{ backup_password }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Repository settings for the backup service
+  ansible.builtin.template:
+    src: restic.env.j2
+    dest: /etc/restic/restic.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Paths to back up and to leave out
+  ansible.builtin.copy:
+    dest: "/etc/restic/{{ item.name }}"
+    content: "{{ item.lines | join('\n') }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { name: include, lines: "{{ backup_paths }}" }
+    - { name: exclude, lines: "{{ backup_exclude }}" }
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Create the repository the first time
+  ansible.builtin.shell: |
+    set -euo pipefail
+    set -a; . /etc/restic/restic.env; set +a
+    restic cat config >/dev/null 2>&1 || restic init
+  args:
+    executable: /bin/bash
+  register: backup_init
+  changed_when: "'created restic repository' in backup_init.stdout"
+
+- name: Backup script (pre-commands, backup, retention, integrity check)
+  ansible.builtin.template:
+    src: restic-backup.sh.j2
+    dest: /usr/local/sbin/restic-backup
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Backup service and its nightly timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [restic-backup.service, restic-backup.timer]
+  notify: Reload systemd
+
+- name: Make systemd see the new units before starting the timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Run the backup every night
+  ansible.builtin.systemd_service:
+    name: restic-backup.timer
+    state: started
+    enabled: true

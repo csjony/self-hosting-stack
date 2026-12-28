@@ -5,4 +5,10 @@ timezone: Etc/UTC
 ssh_allowed_cidrs:
   - 10.0.0.0/8
 datadog_site: datadoghq.eu
-# Set in an Ansible Vault file, never in plain text: datadog_api_key
+# Set in an Ansible Vault file, never in plain text: datadog_api_key, vault_backup_password,
+# vault_backup_key_id, vault_backup_key
+# Backups go to an S3-compatible bucket off the server (Backblaze B2 here).
+backup_repository: s3:https://s3.eu-central-003.backblazeb2.com/example-backups/{{ inventory_hostname }}
+backup_environment:
+  AWS_ACCESS_KEY_ID: "{{ vault_backup_key_id }}"
+  AWS_SECRET_ACCESS_KEY: "{{ vault_backup_key }}"

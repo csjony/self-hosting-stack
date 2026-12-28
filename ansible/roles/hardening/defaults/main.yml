@@ -1,0 +1,47 @@
+---
+# Operating-system hardening beyond the basics in the base role, following the Lynis and
+# CIS benchmark advice that makes sense on a web or app server.
+hardening_packages:
+  - kmod # modprobe and its config folder (minimal images leave it out)
+  - procps # sysctl
+  - libpam-tmpdir # a private /tmp per login session
+  - libpam-pwquality # strength rules for any local password
+  - needrestart # says which services still run old libraries after updates
+  - debsums # verifies installed files against the package checksums
+  - apt-show-versions
+  - apt-listchanges
+  - rkhunter # rootkit and malware scanner, daily
+  - aide # file integrity baseline for /etc, /bin, /usr
+  - aide-common # aideinit and the daily check
+  - acct # process accounting
+  - sysstat # CPU, memory and I/O history
+  - auditd
+hardening_banner: |
+  Authorised access only. Activity on this system is logged and monitored.
+# Kernel modules a web server never needs: unusual network protocols and removable storage.
+hardening_blacklist_modules: [dccp, sctp, rds, tipc, usb-storage, firewire-core, cramfs, freevxfs, hfs, hfsplus, udf]
+hardening_sysctl:
+  kernel.kptr_restrict: 2
+  kernel.dmesg_restrict: 1
+  kernel.yama.ptrace_scope: 1
+  kernel.sysrq: 0
+  kernel.unprivileged_bpf_disabled: 1
+  fs.protected_fifos: 2
+  fs.protected_regular: 2
+  fs.suid_dumpable: 0
+  net.core.bpf_jit_harden: 2
+  net.ipv4.conf.all.rp_filter: 1
+  net.ipv4.conf.default.rp_filter: 1
+  net.ipv4.conf.all.accept_redirects: 0
+  net.ipv4.conf.default.accept_redirects: 0
+  net.ipv4.conf.all.send_redirects: 0
+  net.ipv4.conf.default.send_redirects: 0
+  net.ipv4.conf.all.accept_source_route: 0
+  net.ipv4.conf.all.log_martians: 1
+  net.ipv4.conf.default.log_martians: 1
+  net.ipv4.tcp_syncookies: 1
+  net.ipv4.icmp_echo_ignore_broadcasts: 1
+  net.ipv6.conf.all.accept_redirects: 0
+  net.ipv6.conf.default.accept_redirects: 0
+# Initialising AIDE reads every file on the disk once; on a large server this takes minutes.
+hardening_aide_init: true

@@ -86,6 +86,8 @@ def main(out: Path, transcript: Path, tls: Path, evidence: Path) -> None:
         "converge": [recap(evidence / "converge-1.txt"), recap(evidence / "converge-2.txt")],
         "checks": read("checks.txt"),
         "ssh_audit": read("ssh-audit.txt"),
+        "backup": read("backup.txt"),
+        "attack": read("attack.txt"),
     }
     out.mkdir(parents=True, exist_ok=True)
     (out / "data.json").write_text(json.dumps(data))

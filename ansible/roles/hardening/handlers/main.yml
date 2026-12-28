@@ -1,0 +1,12 @@
+---
+# Inside a container the kernel belongs to the host, so these settings are written but
+# can't be applied; on a VM or bare metal they take effect at once.
+- name: Apply sysctl
+  ansible.builtin.command: sysctl --system
+  changed_when: true
+  when: not hardening_in_container
+
+- name: Restart sysstat
+  ansible.builtin.service:
+    name: sysstat
+    state: restarted
