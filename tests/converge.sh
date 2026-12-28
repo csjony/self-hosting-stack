@@ -91,7 +91,7 @@ docker exec attacker bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteracti
   for user in root admin oracle ubuntu test postgres deploy git; do
     t=$(( $(date +%s) - start ))
     result=$(docker exec attacker ssh -o BatchMode=yes -o ConnectTimeout=4 -o StrictHostKeyChecking=no \
-      -o UserKnownHostsFile=/dev/null "$user@10.89.0.10" true 2>&1 | grep -vE '^Warning|^Authorised' | tail -1)
+      -o UserKnownHostsFile=/dev/null "$user@10.89.0.10" true 2>&1 | grep -vE '^Warning|^Authorised' | tail -1 || true)
     printf '%3ss  ssh %-9s %s\n' "$t" "$user" "${result:-no answer}"
     sleep 1
   done
