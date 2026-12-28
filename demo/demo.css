@@ -94,3 +94,4 @@ section.panel { margin-top: 22px; }
 .term .hit { color: #ff8b96; } .term .pass { color: #7ee0a6; }
 @media (max-width: 640px) { header.top nav { margin-left: 0; gap: 12px; flex-wrap: wrap; } .hero h1 { font-size: 24px; } }
 .flow { overflow-x: auto; } .flow pre.mermaid { margin: 0; }
+#backups .term, #attack .term { max-height: none; }
