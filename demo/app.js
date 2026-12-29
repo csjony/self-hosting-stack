@@ -35,7 +35,7 @@ const when = D.built ? new Date(D.built) : null;
 $("specs").innerHTML = [
   ["Server", "Ubuntu 24.04, fresh for each run"],
   ["Roles applied", (D.roles || []).join(", ")],
-  ["Tasks", `${D.tasks} in the roles`],
+  ["Tasks", `${D.tasks} in the roles${run1 ? `, ${run1.tasks.filter((t) => !t.task.startsWith("Gathering")).length} ran here` : ""}`],
   ["Recorded", when ? when.toUTCString().replace(/:\d\d GMT/, " UTC") : "–"],
 ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
 
@@ -45,7 +45,7 @@ $("score").innerHTML = [
   before && after && `<div class="tile">${gauge(after.index)}<span class="mid">${before.index} → <b>${after.index}</b></span><b>Lynis hardening</b><span>before and after the roles</span></div>`,
   D.attack && `<div class="tile ${banned ? "" : "warn"}">${icon(banned ? "ban" : "triangle-alert", "lg")}<span class="mid">${banned ? `${tries} tries` : "No ban"}</span><b>SSH attack, then banned</b><span>guesses before fail2ban stepped in</span></div>`,
   D.backup && `<div class="tile ${restored ? "" : "warn"}">${icon(restored ? "database-backup" : "triangle-alert", "lg")}<span class="mid">${restored ? "Restored" : "Failed"}</span><b>Backup</b><span>deleted, restored, byte-for-byte</span></div>`,
-  run2?.recap && `<div class="tile ${run2.recap.changed === 0 ? "" : "warn"}">${icon("repeat", "lg")}<span class="mid">${run2.recap.changed} changes</span><b>Second run</b><span>${run2.recap.ok} tasks checked, nothing to do</span></div>`,
+  run2?.recap && `<div class="tile ${run2.recap.changed === 0 ? "" : "warn"}">${icon("repeat", "lg")}<span class="mid">${run2.recap.changed} changes</span><b>Second run</b><span>the roles ran again, nothing to change</span></div>`,
 ].filter(Boolean).join("");
 
 // ---- Controls, each with the evidence that proves it ----
@@ -58,7 +58,7 @@ const controls = [
   ["Web", "waypoints", "Client IPs trusted only from Cloudflare", "A forged CF-Connecting-IP header from outside Cloudflare's ranges is ignored: the log keeps the real address.", pick(D.requests, /CF-Connecting-IP/), "a forged header, and the log line it produced"],
   ["Web", "gauge", "Rate limits turn a burst into 429s", limited ? `Sixty requests at once: ${limited} were turned away with 429, so one client can't swamp the app.` : "A burst of requests is limited per client.", pick(D.requests, /seq 60/, /nginx_status/), "a burst against the site"],
   ["Recovery", "database-backup", "Nightly encrypted backups that restore", "restic backs up nightly to S3-compatible storage, encrypted and deduplicated, kept 7 days, 4 weeks and 6 months. CI deletes the site and restores it.", D.backup, "write, back up, delete, restore, compare"],
-  ["Upkeep", "repeat", "Idempotent: a second run changes nothing", run2?.recap ? `${run2.recap.ok} tasks ran again on the configured server: ${run2.recap.changed} changed, ${run2.recap.failed} failed. CI fails if anything would change.` : "", run2?.recap ? `$ ansible-playbook site.yml   # second run\nPLAY RECAP\ntarget : ok=${run2.recap.ok} changed=${run2.recap.changed} unreachable=${run2.recap.unreachable} failed=${run2.recap.failed} skipped=${run2.recap.skipped}` : "", "Ansible's recap of the second run"],
+  ["Upkeep", "repeat", "Idempotent: a second run changes nothing", run2?.recap ? `The roles ran again on the configured server (${run2.recap.ok} tasks applied, the rest skipped as not needed): ${run2.recap.changed} changed, ${run2.recap.failed} failed. CI fails if anything would change.` : "", run2?.recap ? `$ ansible-playbook site.yml   # second run\nPLAY RECAP\ntarget : ok=${run2.recap.ok} changed=${run2.recap.changed} unreachable=${run2.recap.unreachable} failed=${run2.recap.failed} skipped=${run2.recap.skipped}` : "", "Ansible's recap of the second run"],
   ["Upkeep", "scan-search", "SSH algorithms pass an outside audit", "ssh-audit checks the key exchange, host key and cipher choices against current guidance.", D.ssh_audit, "ssh-audit against the hardened server"],
 ].filter((c) => c[4]);
 // One line of result per control, read from the same evidence, for the summary table.
@@ -103,10 +103,10 @@ if (D.tls) {
   const label = (id) => id.replace(/^TLS1$/i, "TLS 1.0").replace(/^TLS1_(\d)$/i, "TLS 1.$1");
   $("protocols").innerHTML = D.tls.protocols.filter((p) => /^(SSLv|TLS1|tls1)/i.test(p.id)).map((p) => {
     const on = /offered/i.test(p.finding) && !/not offered/i.test(p.finding);
-    return `<li class="${on ? "on" : "off"}">${icon(on ? "circle-check" : "ban")}<b>${esc(label(p.id))}</b><span>${esc(p.finding)}</span></li>`;
+    return `<li class="${on ? "on" : "off"}">${icon(on ? "circle-check" : "ban")}<b>${esc(label(p.id))}</b><span>${on ? "offered" : "not offered"}</span></li>`;
   }).join("");
   const wanted = ["HSTS_time", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy", "banner_server"];
-  $("headers").innerHTML = D.tls.headers.filter((h) => wanted.includes(h.id)).map((h) => `<li><b>${esc(h.id.replace("HSTS_time", "Strict-Transport-Security").replace("banner_server", "Server banner"))}</b><span>${esc(h.finding)}</span></li>`).join("");
+  $("headers").innerHTML = D.tls.headers.filter((h) => wanted.includes(h.id)).map((h) => `<li><b>${esc(h.id.replace("HSTS_time", "Strict-Transport-Security").replace("banner_server", "Server banner"))}</b><span>${esc(h.id === "HSTS_time" ? h.finding.replace(/\s*\(=.*$/, "") : h.finding)}</span></li>`).join("");
   $("vulns").innerHTML = vulns.map((v) => `<li class="${v.severity === "OK" ? "ok" : "no"}">${icon(v.severity === "OK" ? "shield-check" : "triangle-alert")}<b>${esc(v.id.replaceAll("_", " "))}</b><span>${v.severity === "OK" ? "not vulnerable" : esc(v.finding)}</span></li>`).join("");
   const protos = {};
   for (const c of D.tls.clients) { const p = c.finding.split(" ")[0]; if (p.startsWith("TLS")) protos[p] = (protos[p] ?? 0) + 1; }
