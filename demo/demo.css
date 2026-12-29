@@ -40,8 +40,10 @@ code { font-family: var(--mono); font-size: .9em; }
 
 main { max-width: 1240px; margin: 0 auto; padding: 28px 24px 40px; }
 section { margin-bottom: 44px; }
-.host { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "text score" "specs score"; grid-template-rows: auto 1fr; gap: 18px 28px; align-items: start; }
-.host-card { grid-area: text; } .score { grid-area: score; } .host > .specs { grid-area: specs; align-self: end; }
+.host { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "text score" "specs specs"; gap: 20px 28px; align-items: center; }
+.host-card { grid-area: text; } .score { grid-area: score; } .host > .specs { grid-area: specs; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.host > .specs div { border-top: 0; border-left: 1px solid var(--line); }
+.host > .specs div:first-child { border-left: 0; }
 .eyebrow { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 13px; color: var(--green); background: var(--green-soft); padding: 3px 10px; border-radius: 999px; margin: 0 0 12px; }
 .host h1 { font-family: "Red Hat Display", sans-serif; font-size: 34px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 12px; }
 .lede { color: var(--ink2); margin: 0 0 18px; font-size: 16.5px; }
@@ -59,7 +61,9 @@ section { margin-bottom: 44px; }
 .tile .mid b { color: var(--lime); font-weight: 500; }
 .tile > b { font-size: 15px; color: #fff; }
 .tile > span:last-child { font-size: 13px; color: #9aa7b6; }
-.tile.grade { grid-row: span 2; align-content: center; }
+.tile.grade { grid-column: 1 / -1; grid-template-columns: auto 1fr; column-gap: 18px; align-items: center; }
+.tile.grade .big { grid-row: span 2; }
+.tile.grade > span:last-child { grid-column: 2; }
 .tile.warn .i.lg, .tile.warn .mid { color: #fbbf24; }
 .gauge { width: 110px; height: 64px; }
 .g-track { fill: none; stroke: #273241; stroke-width: 10; stroke-linecap: round; }
@@ -168,6 +172,9 @@ section { margin-bottom: 44px; }
   .tile { padding: 12px 14px; }
   .tile .big { font-size: 44px; }
   .tile.grade { grid-row: auto; }
+  .host > .specs { grid-template-columns: 1fr 1fr; }
+  .host > .specs div:nth-child(3) { border-left: 0; }
+  .host > .specs div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .tile .mid { font-size: 18px; }
   .sec-head { grid-template-columns: 1fr; }
