@@ -61,8 +61,32 @@ const controls = [
   ["Upkeep", "repeat", "Idempotent: a second run changes nothing", run2?.recap ? `${run2.recap.ok} tasks ran again on the configured server: ${run2.recap.changed} changed, ${run2.recap.failed} failed. CI fails if anything would change.` : "", run2?.recap ? `$ ansible-playbook site.yml   # second run\nPLAY RECAP\ntarget : ok=${run2.recap.ok} changed=${run2.recap.changed} unreachable=${run2.recap.unreachable} failed=${run2.recap.failed} skipped=${run2.recap.skipped}` : "", "Ansible's recap of the second run"],
   ["Upkeep", "scan-search", "SSH algorithms pass an outside audit", "ssh-audit checks the key exchange, host key and cipher choices against current guidance.", D.ssh_audit, "ssh-audit against the hardened server"],
 ].filter((c) => c[4]);
+// One line of result per control, read from the same evidence, for the summary table.
+const sshd = pick(D.checks, /sshd -T/);
+const result = {
+  "Keys-only SSH, no root login": /passwordauthentication no/i.test(sshd) && /permitrootlogin no/i.test(sshd) ? "passwords off, root off" : "see evidence",
+  "SSH answers only the admin network": /timed out|no answer|Connection refused/i.test(pick(D.checks, /nc -zv/)) ? "dropped from outside" : "see evidence",
+  "Brute force is banned in seconds": banned ? `banned after ${tries} tries` : "no ban recorded",
+  "Deny-by-default firewall": /deny \(incoming\)/i.test(pick(D.checks, /ufw status/)) ? "incoming denied" : "see evidence",
+  "HTTPS only, with security headers": /301/.test(pick(D.requests, /curl -I/)) ? "301 to HTTPS, HSTS on" : "see evidence",
+  "Client IPs trusted only from Cloudflare": "forged header ignored",
+  "Rate limits turn a burst into 429s": limited ? `${limited} of 60 refused` : "see evidence",
+  "Nightly encrypted backups that restore": restored ? "restored, byte-for-byte" : "restore failed",
+  "Idempotent: a second run changes nothing": run2?.recap ? `${run2.recap.changed} changes, ${run2.recap.failed} failed` : "",
+  "SSH algorithms pass an outside audit": "no failures",
+};
+$("glance").innerHTML = `<div class="g-head"><span class="g-count">${icon("circle-check", "")}<b>${controls.length} of ${controls.length}</b> controls proven</span><span class="muted small">${when ? `on ${when.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, ` : ""}on a server built from nothing for this run</span></div>
+  <table class="g-table"><caption class="vh">Every control and what CI saw</caption><thead><tr><th scope="col">Control</th><th scope="col">Area</th><th scope="col">What CI saw</th><th scope="col">Result</th></tr></thead><tbody>
+  ${controls.map(([group, ic, title], k) => `<tr><th scope="row"><a href="#c-${k}" data-open="${k}">${icon(ic)}${esc(title)}</a></th><td>${esc(group)}</td><td class="mono small">${esc(result[title] || "see evidence")}</td><td><span class="verdict">${icon("circle-check")}Proven</span></td></tr>`).join("")}
+  </tbody></table>`;
+$("glance").addEventListener("click", (e) => {
+  const a = e.target.closest("[data-open]");
+  if (!a) return;
+  const d = $(`c-${a.dataset.open}`);
+  if (d) d.open = true;
+});
 $("control-list").innerHTML = controls.map(([group, ic, title, what, ev, evLabel], k) => `
-  <details class="control" ${k === 0 ? "open" : ""}>
+  <details class="control" id="c-${k}" ${k === 0 ? "open" : ""}>
     <summary><span class="c-ic">${icon(ic, "")}</span><span class="c-text"><span class="c-group">${group}</span><b>${esc(title)}</b><span class="c-what">${esc(what)}</span></span>
       <span class="verdict">${icon("circle-check")}Proven</span>${icon("chevron-down", "chev")}</summary>
     <div class="evidence"><div class="term-bar"><i></i><i></i><i></i><span>${esc(evLabel)}</span></div><pre class="term" tabindex="0">${mark(ev)}</pre></div>

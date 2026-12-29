@@ -188,3 +188,29 @@ section { margin-bottom: 44px; }
   .headers li { grid-template-columns: 1fr; gap: 0; }
   .proto li { grid-template-columns: 22px 80px 1fr; }
 }
+
+/* At a glance: every control in one table, like a scan report's scoring tab */
+.glance { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+.g-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.g-count { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; }
+.g-count .i { width: 20px; height: 20px; color: var(--green, #0a6346); }
+.g-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.g-table th, .g-table td { text-align: left; padding: 9px 18px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.g-table thead th { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--ink3); background: var(--bg); }
+.g-table tbody tr:last-child > * { border-bottom: 0; }
+.g-table tbody th { font-weight: 500; }
+.g-table tbody th a { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+.g-table tbody th a:hover { text-decoration: underline; }
+.g-table .verdict { white-space: nowrap; }
+@media (max-width: 720px) {
+  .g-table thead { display: none; }
+  .g-table, .g-table tbody, .g-table tr, .g-table th, .g-table td { display: block; }
+  .g-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .g-table th, .g-table td { padding: 0; border: 0; }
+  .g-table tbody th { grid-column: 1; }
+  .g-table td:nth-child(2) { display: none; }
+  .g-table td:nth-child(3) { grid-column: 1; grid-row: 2; padding-left: 23px; }
+  .g-table td:nth-child(4) { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.g-table td.mono { font-family: var(--mono); font-size: 13px; }
