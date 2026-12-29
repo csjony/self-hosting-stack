@@ -21,7 +21,7 @@
 
 > Portfolio project, built with AI-assisted engineering. Every value here (addresses, domains, ids) is an example.
 
-![Self-hosting stack walkthrough: the scorecard, the hardened server, the TLS scan and real requests](docs/walkthrough.gif)
+![Self-hosting stack walkthrough: the results of a fresh server run, each control with its proof, the TLS scan, the phone layout and the topology](docs/walkthrough.gif)
 
 On every push CI applies the real Ansible roles to a brand-new Ubuntu 24.04 server and records the evidence on the [demo page](https://csjony.github.io/self-hosting-stack/): Lynis before and after (61 → 86 in a container), a second run that must change nothing, an SSH audit, a TLS scan that grades A+, an attacker on the trusted network banned by fail2ban after five tries, and a backup that is deleted and restored byte for byte.
 

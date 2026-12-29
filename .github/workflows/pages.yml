@@ -35,6 +35,14 @@ jobs:
         run: tests/converge.sh evidence
       - name: Build the page
         run: python3 demo/build.py site run.txt testssl.json evidence
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Check the page, with screenshots and an accessibility check
+        run: |
+          (cd site && python3 -m http.server 8080 >/dev/null 2>&1 &)
+          cd .github/scripts && npm init -y >/dev/null && npm i playwright@1 axe-core@4 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          node check-page.mjs http://localhost:8080/ ../../site/shots
       - name: Publish to GitHub Pages
         if: github.ref == 'refs/heads/main'
         run: |

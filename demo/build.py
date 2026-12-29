@@ -93,6 +93,7 @@ def main(out: Path, transcript: Path, tls: Path, evidence: Path) -> None:
     (out / "data.json").write_text(json.dumps(data))
     for f in ("index.html", "app.js", "demo.css"):
         shutil.copy(HERE / f, out / f)
+    shutil.copytree(HERE / "fonts", out / "fonts", dirs_exist_ok=True)
     lb, la = data["lynis"]["before"], data["lynis"]["after"]
     print(
         f"wrote {out}: TLS grade {data['tls'] and data['tls']['grade']}, "
