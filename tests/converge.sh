@@ -39,6 +39,10 @@ booted() {
 }
 booted
 
+listening() { # port on the server's loopback: a stand-in started in the background needs a moment
+  docker exec target bash -c "for _ in \$(seq 50); do (exec 3<>/dev/tcp/127.0.0.1/$1) 2>/dev/null && exit; sleep .2; done; exit 1"
+}
+
 audit() { # name
   docker exec target lynis audit system --quick --no-colors --quiet >/dev/null 2>&1 || true
   docker exec target cat /var/log/lynis-report.dat > "$out/lynis-$1.dat"
@@ -148,6 +152,7 @@ grep -q 'Permission denied' "$out/login.txt"
 # ---- The certificate: issued during the run, then renewed, and Nginx serves the new one ----
 docker exec target bash -c "mkdir -p /var/www/shop && printf '<h1>Order history</h1>\n' > /var/www/shop/index.html"
 docker exec -d target python3 -m http.server 3000 --bind 127.0.0.1 --directory /var/www/shop
+listening 3000
 curl -sk --noproxy '*' --retry 5 --retry-connrefused https://172.30.0.20:15000/roots/0 > "$work/root.pem"
 served() {
   openssl s_client -connect 172.30.0.10:443 -servername www.example.com </dev/null 2>/dev/null |
@@ -184,6 +189,7 @@ class H(http.server.BaseHTTPRequestHandler):
         open("/root/monitor.log", "a").write(self.path + "\n")
     def log_message(self, *a): pass
 http.server.HTTPServer(("127.0.0.1", 9100), H).serve_forever()'
+listening 9100
 {
   run() { echo "\$ $1"; docker exec target bash -c "$1" 2>&1 | sed -E 's/^/  /'; echo; }
   run "sha256sum /var/www/shop/index.html | tee /root/site.sha256"
