@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting stack: a Linux server locked down, backed up and proven</title>
+<meta name="description" content="Ansible roles that take a fresh Ubuntu 24.04 VPS or Proxmox VM to production: keys-only SSH, firewall, fail2ban, an A+ TLS reverse proxy, integrity checks and encrypted nightly backups, proven in CI on every push.">
+<meta name="theme-color" content="#0c1117">
+<link rel="preload" href="fonts/red-hat-text-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+  <rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+  <line x1="6" x2="6.01" y1="6" y2="6" />
+  <line x1="6" x2="6.01" y1="18" y2="18" /></symbol><symbol id="i-shield-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+  <path d="m9 12 2 2 4-4" /></symbol><symbol id="i-key-round" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+  <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol><symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+  <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol><symbol id="i-network" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="16" width="6" height="6" rx="1" />
+  <rect x="2" y="16" width="6" height="6" rx="1" />
+  <rect x="9" y="2" width="6" height="6" rx="1" />
+  <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" />
+  <path d="M12 12V8" /></symbol><symbol id="i-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" /></symbol><symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4" />
+  <path d="M3.34 19a10 10 0 1 1 17.32 0" /></symbol><symbol id="i-database-backup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3" />
+  <path d="M3 12a9 3 0 0 0 5 2.69" />
+  <path d="M21 9.3V5" />
+  <path d="M3 5v14a9 3 0 0 0 6.47 2.88" />
+  <path d="M12 12v4h4" />
+  <path d="M13 20a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L12 16" /></symbol><symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+  <path d="M3 3v5h5" />
+  <path d="M12 7v5l4 2" /></symbol><symbol id="i-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4" />
+  <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+  <path d="m7 22-4-4 4-4" />
+  <path d="M21 13v1a4 4 0 0 1-4 4H3" /></symbol><symbol id="i-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19h8" />
+  <path d="m4 17 6-6-6-6" /></symbol><symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
+  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+  <path d="M2 12h20" /></symbol><symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9" /></symbol><symbol id="i-check-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 7 17l-5-5" />
+  <path d="m22 10-7.5 7.5L13 16" /></symbol><symbol id="i-circle-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
+  <path d="m16 9-5.5 5.5L8 12" /></symbol><symbol id="i-circle-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
+  <path d="m15 9-6 6" />
+  <path d="m9 9 6 6" /></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+  <path d="M12 9v4" />
+  <path d="M12 17h.01" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-external-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6" />
+  <path d="M10 14 21 3" />
+  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol><symbol id="i-file-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+  <path d="M10 12.5 8 15l2 2.5" />
+  <path d="m14 12.5 2 2.5-2 2.5" /></symbol><symbol id="i-hard-drive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16h.01" />
+  <path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+  <path d="M21.946 12.013H2.054" />
+  <path d="M6 16h.01" /></symbol><symbol id="i-scan-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2" />
+  <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+  <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+  <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+  <circle cx="12" cy="12" r="3" />
+  <path d="m16 16-1.9-1.9" /></symbol><symbol id="i-user-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 11 2 2 4-4" />
+  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+  <circle cx="9" cy="7" r="4" /></symbol><symbol id="i-badge-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76" />
+  <path d="m16 9-5.5 5.5L8 12" /></symbol><symbol id="i-bell-ring" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0" />
+  <path d="M22 8c0-2.3-.8-4.3-2-6" />
+  <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+  <path d="M4 2C2.8 3.7 2 5.7 2 8" /></symbol><symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10" />
+  <path d="M18.4 6.6a9 9 0 1 1-12.77.04" /></symbol><symbol id="i-ban" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
+  <path d="M4.929 4.929 19.07 19.071" /></symbol><symbol id="i-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /></symbol><symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
+  <path d="M12 16v-4" />
+  <path d="M12 8h.01" /></symbol><symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v2" />
+  <path d="M12 2v2" />
+  <path d="M17 20v2" />
+  <path d="M17 2v2" />
+  <path d="M2 12h2" />
+  <path d="M2 17h2" />
+  <path d="M2 7h2" />
+  <path d="M20 12h2" />
+  <path d="M20 17h2" />
+  <path d="M20 7h2" />
+  <path d="M7 20v2" />
+  <path d="M7 2v2" />
+  <rect x="4" y="4" width="16" height="16" rx="2" />
+  <rect x="8" y="8" width="8" height="8" rx="1" /></symbol><symbol id="i-waypoints" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.586 5.414-5.172 5.172" />
+  <path d="m18.586 13.414-5.172 5.172" />
+  <path d="M6 12h12" />
+  <circle cx="12" cy="20" r="2" />
+  <circle cx="12" cy="4" r="2" />
+  <circle cx="20" cy="12" r="2" />
+  <circle cx="4" cy="12" r="2" /></symbol></svg>
+<a class="skip" href="#main">Skip to the evidence</a>
+<header class="bar"><div class="bar-in">
+  <a class="logo" href="./" aria-label="self-hosting-stack, top of the page"><svg class="i"><use href="#i-server"/></svg><span>self-hosting-stack</span></a>
+  <nav aria-label="Sections"><a href="#controls">Controls</a><a href="#tls">TLS</a><a href="#lynis">Audit</a><a href="#topology">Topology</a><a href="#use">Use it</a></nav>
+  <a class="src" href="https://github.com/csjony/self-hosting-stack" aria-label="Source on GitHub"><svg class="i sm"><use href="#i-file-code"/></svg><span>Source</span></a>
+</div></header>
+<main id="main">
+  <section class="host" aria-labelledby="h-host">
+    <div class="host-card">
+      <p class="eyebrow"><svg class="i sm"><use href="#i-terminal"/></svg>Evidence from CI, every push</p>
+      <h1 id="h-host">A fresh Ubuntu server, hardened by Ansible and proven by tests.</h1>
+      <p class="lede">On every push, CI starts a brand-new Ubuntu 24.04 server, runs the real playbook on it, gets it a certificate, attacks it, deletes its data and restores it, reboots it, and scans its TLS. This page is what it recorded.</p>
+    </div>
+    <div class="score" id="score" aria-label="Results of the last run"></div>
+    <dl class="specs" id="specs"></dl>
+  </section>
+
+  <section id="controls" aria-labelledby="h-controls">
+    <div class="sec-head"><h2 id="h-controls">Controls, each with its proof</h2><p>Open a row to see the commands CI ran against the server and what came back.</p><div class="sec-tools"><button class="btn" id="expand">Open all</button></div></div>
+    <div class="glance" id="glance"></div>
+    <div class="controls" id="control-list"></div>
+  </section>
+
+  <section id="tls" aria-labelledby="h-tls">
+    <div class="sec-head"><h2 id="h-tls">TLS, as an outside scanner sees it</h2><p>testssl.sh graded the Nginx config the role renders, by SSL Labs' rating guide. A throwaway certificate authority stands in for Let's Encrypt, so the scan grades the server's own settings.</p></div>
+    <div class="tls-grid">
+      <div class="panel"><h3>Protocols</h3><ul class="proto" id="protocols"></ul><h3>Security headers</h3><ul class="headers" id="headers"></ul></div>
+      <div class="panel"><h3>Known attacks</h3><ul class="vulns" id="vulns"></ul><p class="small muted" id="clients"></p></div>
+    </div>
+  </section>
+
+  <section id="lynis" aria-labelledby="h-lynis">
+    <div class="sec-head"><h2 id="h-lynis">Lynis audit, before and after</h2><p>The CI server is a container, which shares its kernel with the host: kernel settings are written but only take effect on a VM, and Lynis can't score boot or audit-daemon checks there. On a VM the score is higher.</p></div>
+    <div class="panel lynis-panel">
+      <div id="lynis-bars"></div>
+      <div class="lists">
+        <details><summary id="fixed-summary">No longer flagged</summary><ul class="small" id="fixed"></ul></details>
+        <details><summary id="left-summary">Still suggested, and why</summary><ul class="small" id="left"></ul></details>
+        <details><summary id="tasks-summary">Every task the first run carried out</summary><ul class="tasks" id="tasks"></ul></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="topology" aria-labelledby="h-topo">
+    <div class="sec-head"><h2 id="h-topo">How a production setup fits together</h2><p>On a Proxmox host, Terraform clones the three servers from a cloud-init template; at a VPS provider, the same roles run on the servers you already have.</p></div>
+    <div class="topo panel" role="img" aria-label="Internet traffic goes through Cloudflare to the web server on port 443, which the firewall accepts only from Cloudflare's ranges; the web server proxies to the app server, which uses the database. A cloudflared tunnel is the alternative with no open ports. All three servers send encrypted nightly backups to S3-compatible storage and metrics and logs to Datadog.">
+      <div class="node edge"><svg class="i"><use href="#i-globe"/></svg><b>Internet</b></div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="node cf"><svg class="i"><use href="#i-cloud"/></svg><b>Cloudflare</b><span>DNS, proxy, WAF, Full (strict) TLS</span></div>
+      <div class="arrow" aria-hidden="true"><span>443, only from Cloudflare</span></div>
+      <div class="tier">
+        <div class="node"><svg class="i"><use href="#i-server"/></svg><b>web</b><span>Nginx, Certbot</span></div>
+        <div class="node"><svg class="i"><use href="#i-cpu"/></svg><b>app</b><span>your service</span></div>
+        <div class="node"><svg class="i"><use href="#i-hard-drive"/></svg><b>database</b><span>private network</span></div>
+        <p class="tier-note">Each: keys-only SSH from the admin network, deny-by-default firewall, fail2ban, automatic updates, AIDE and rkhunter</p>
+      </div>
+      <div class="side">
+        <div class="node small"><svg class="i"><use href="#i-database-backup"/></svg><b>S3-compatible storage</b><span>restic, nightly, encrypted</span></div>
+        <div class="node small"><svg class="i"><use href="#i-activity"/></svg><b>Datadog</b><span>metrics and Nginx logs</span></div>
+        <div class="node small dashed"><svg class="i"><use href="#i-waypoints"/></svg><b>cloudflared</b><span>tunnel, no open ports</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="use" aria-labelledby="h-use">
+    <div class="sec-head"><h2 id="h-use">Use it on your own servers</h2></div>
+    <div class="use">
+<pre class="term" tabindex="0"><span class="c"># Proxmox: three VMs from a cloud-init template (or skip this on a VPS)</span>
+cd terraform/proxmox &amp;&amp; terraform init &amp;&amp; terraform apply
+
+<span class="c"># addresses in ansible/inventory, your public key in admin_ssh_keys, tokens in Ansible Vault</span>
+cd ansible
+ansible-playbook bootstrap.yml   <span class="c"># once, on a VPS that only has root</span>
+ansible-playbook site.yml --ask-vault-pass
+
+<span class="c"># the same checks CI runs, on your machine</span>
+(cd tests &amp;&amp; ansible-playbook render-nginx.yml) &amp;&amp; scripts/test-nginx.sh build/nginx</pre>
+      <div class="facts" id="facts"></div>
+    </div>
+  </section>
+</main>
+<footer class="foot">A portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering. Every address, domain and id is an example. <span id="built"></span></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
