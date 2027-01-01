@@ -15,6 +15,8 @@ for (const [w, h, name] of [[1440, 900, "desktop"], [390, 844, "phone"]]) {
   await p.waitForSelector("body[data-ready='1']");
   for (const text of ["TLS grade", "Brute force is banned in seconds", "Nightly encrypted backups that restore"]) await p.getByText(text).first().waitFor();
   await p.screenshot({ path: `${out}/${name}.png` });
+  const [proven, all] = (await p.getAttribute("body", "data-proven")).split("/").map(Number);
+  if (proven !== all || all < 14) errors.push(`${proven} of ${all} controls are proven by the evidence`);
   const width = await p.evaluate(() => document.documentElement.scrollWidth);
   if (width > w) errors.push(`page is ${width}px wide at ${w}px`);
   await p.addScriptTag({ path: axePath });

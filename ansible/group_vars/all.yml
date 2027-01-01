@@ -1,12 +1,15 @@
 ---
 admin_user: admin
+# Public keys for the admin account. VMs made by terraform/proxmox already have theirs; on a
+# plain VPS put yours here, or the run stops before it closes SSH.
+admin_ssh_keys: []
 timezone: Etc/UTC
 # Only these networks may reach SSH. The office or VPN range, never 0.0.0.0/0.
 ssh_allowed_cidrs:
   - 10.0.0.0/8
 datadog_site: datadoghq.eu
 # Set in an Ansible Vault file, never in plain text: datadog_api_key, vault_backup_password,
-# vault_backup_key_id, vault_backup_key
+# vault_backup_key_id, vault_backup_key, vault_cloudflare_dns_token
 # Backups go to an S3-compatible bucket off the server (Backblaze B2 here).
 backup_repository: s3:https://s3.eu-central-003.backblazeb2.com/example-backups/{{ inventory_hostname }}
 backup_environment:

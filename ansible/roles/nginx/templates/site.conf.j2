@@ -41,8 +41,6 @@ server {
     access_log /var/log/nginx/{{ item.server_name }}.access.log main_json;
     error_log  /var/log/nginx/{{ item.server_name }}.error.log warn;
 
-    location = /nginx_status { stub_status; access_log off; allow 127.0.0.1; deny all; }
-
     location / {
         limit_req zone={{ id if item.rate_limit_per_second is defined else 'perip' }} burst=20 nodelay;
         proxy_pass http://{{ id }};

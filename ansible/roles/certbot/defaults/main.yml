@@ -1,4 +1,12 @@
 ---
+# The contact address on the Let's Encrypt account.
 certbot_email: ""
 # Let's Encrypt's staging server for practice runs, so rate limits aren't spent.
 certbot_staging: false
+# Another ACME server's directory address (a company CA, or the test CA that CI runs).
+certbot_server: ""
+# Behind Cloudflare with "Always use HTTPS" and Full (strict), the usual check over HTTP can't
+# work for a first certificate: Cloudflare turns it into HTTPS and then refuses the
+# placeholder. With an API token that may edit this zone's DNS (kept in Ansible Vault), the
+# check is a DNS record instead.
+certbot_cloudflare_token: ""

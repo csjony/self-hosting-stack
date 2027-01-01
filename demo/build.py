@@ -76,6 +76,9 @@ def main(out: Path, transcript: Path, tls: Path, evidence: Path) -> None:
         for p in (ROOT / "ansible" / "roles").glob("*/tasks/*.yml")
     )
     read = lambda name: (evidence / name).read_text(errors="replace") if (evidence / name).is_file() else ""  # noqa: E731
+    first = recap(evidence / "converge-1.txt")
+    if first and (handover := recap(evidence / "bootstrap.txt")):
+        first["tasks"] = handover["tasks"] + first["tasks"]
     data = {
         "built": datetime.now(UTC).isoformat(timespec="seconds"),
         "roles": roles,
@@ -83,11 +86,16 @@ def main(out: Path, transcript: Path, tls: Path, evidence: Path) -> None:
         "requests": transcript.read_text().rstrip(),
         "tls": testssl(tls),
         "lynis": {"before": lynis(evidence / "lynis-before.dat"), "after": lynis(evidence / "lynis-after.dat")},
-        "converge": [recap(evidence / "converge-1.txt"), recap(evidence / "converge-2.txt")],
+        "converge": [first, recap(evidence / "converge-2.txt")],
         "checks": read("checks.txt"),
         "ssh_audit": read("ssh-audit.txt"),
         "backup": read("backup.txt"),
         "attack": read("attack.txt"),
+        "login": read("login.txt"),
+        "no_key": read("no-key.txt"),
+        "certificate": read("certificate.txt"),
+        "backup_alarm": read("backup-alarm.txt"),
+        "reboot": read("reboot.txt"),
     }
     out.mkdir(parents=True, exist_ok=True)
     (out / "data.json").write_text(json.dumps(data))

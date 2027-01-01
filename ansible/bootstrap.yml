@@ -1,0 +1,12 @@
+---
+# First contact with a new server that only has root: makes the admin account with your key,
+# then locks SSH and the firewall down. Root can't log in after this, so it runs once;
+# site.yml takes over as the admin. VMs from terraform/proxmox already have the admin and
+# don't need it.
+- name: Hand a new server over from root to the admin
+  hosts: all
+  become: false
+  vars:
+    ansible_user: root
+  roles:
+    - base

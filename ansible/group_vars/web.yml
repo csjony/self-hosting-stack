@@ -1,5 +1,7 @@
 ---
 certbot_email: ops@example.com
+# Certificates are proven by DNS, because Cloudflare stands in front (see the certbot role).
+certbot_cloudflare_token: "{{ vault_cloudflare_dns_token }}"
 # Each site: the public name, where Nginx sends requests, and optional rate limit.
 nginx_sites:
   - server_name: www.example.com

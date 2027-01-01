@@ -39,6 +39,7 @@
       loop:
         - { src: hardening.conf.j2, dest: 00-hardening.conf }
         - { src: cloudflare-realip.conf.j2, dest: 01-cloudflare-realip.conf }
+        - { src: default.conf.j2, dest: 02-default.conf }
 
     - name: Render sites
       ansible.builtin.template:

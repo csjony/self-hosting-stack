@@ -34,8 +34,8 @@ const limited = (D.requests?.match(/429: (\d+)/) || [])[1];
 const when = D.built ? new Date(D.built) : null;
 $("specs").innerHTML = [
   ["Server", "Ubuntu 24.04, fresh for each run"],
-  ["Roles applied", (D.roles || []).join(", ")],
-  ["Tasks", `${D.tasks} in the roles${run1 ? `, ${run1.tasks.filter((t) => !t.task.startsWith("Gathering")).length} ran here` : ""}`],
+  ["Roles applied", `${(D.roles || []).filter((r) => !["cloudflared", "datadog"].includes(r)).join(", ")} (cloudflared and datadog need accounts, so they step aside here)`],
+  ["Tasks", `${D.tasks} in the roles`],
   ["Recorded", when ? when.toUTCString().replace(/:\d\d GMT/, " UTC") : "–"],
 ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
 
@@ -49,35 +49,52 @@ $("score").innerHTML = [
 ].filter(Boolean).join("");
 
 // ---- Controls, each with the evidence that proves it ----
-const controls = [
-  ["Access", "key-round", "Keys-only SSH, no root login", "Password and keyboard-interactive logins are off, root can't log in, only the admin user may, with three tries and a 30-second grace.", pick(D.checks, /sshd -T/), "sshd -T shows the settings it runs with"],
-  ["Access", "network", "SSH answers only the admin network", "The firewall allows port 22 from the trusted range alone; from anywhere else the connection is dropped, not refused.", pick(D.checks, /nc -zv/, /ufw status/), "probed from outside the trusted range"],
-  ["Access", "flame", "Brute force is banned in seconds", `A second machine on the trusted network guesses user names once a second. Keys-only SSH refuses each; ${banned ? `after ${tries}, fail2ban bans the address and the server stops answering it` : "no ban was recorded"}.`, D.attack, "the attack, as CI ran it"],
-  ["Network", "shield-check", "Deny-by-default firewall", "Everything inbound is denied unless a rule allows it; routed traffic too.", pick(D.checks, /ufw status/), "ufw on the hardened server"],
-  ["Web", "lock", "HTTPS only, with security headers", "HTTP redirects to HTTPS keeping the path; responses carry HSTS, nosniff, frame denial and a referrer policy.", pick(D.requests, /curl -I/), "real requests to the rendered config"],
-  ["Web", "waypoints", "Client IPs trusted only from Cloudflare", "A forged CF-Connecting-IP header from outside Cloudflare's ranges is ignored: the log keeps the real address.", pick(D.requests, /CF-Connecting-IP/), "a forged header, and the log line it produced"],
-  ["Web", "gauge", "Rate limits turn a burst into 429s", limited ? `Sixty requests at once: ${limited} were turned away with 429, so one client can't swamp the app.` : "A burst of requests is limited per client.", pick(D.requests, /seq 60/, /nginx_status/), "a burst against the site"],
-  ["Recovery", "database-backup", "Nightly encrypted backups that restore", "restic backs up nightly to S3-compatible storage, encrypted and deduplicated, kept 7 days, 4 weeks and 6 months. CI deletes the site and restores it.", D.backup, "write, back up, delete, restore, compare"],
-  ["Upkeep", "repeat", "Idempotent: a second run changes nothing", run2?.recap ? `The roles ran again on the configured server (${run2.recap.ok} tasks applied, the rest skipped as not needed): ${run2.recap.changed} changed, ${run2.recap.failed} failed. CI fails if anything would change.` : "", run2?.recap ? `$ ansible-playbook site.yml   # second run\nPLAY RECAP\ntarget : ok=${run2.recap.ok} changed=${run2.recap.changed} unreachable=${run2.recap.unreachable} failed=${run2.recap.failed} skipped=${run2.recap.skipped}` : "", "Ansible's recap of the second run"],
-  ["Upkeep", "scan-search", "SSH algorithms pass an outside audit", "ssh-audit checks the key exchange, host key and cipher choices against current guidance.", D.ssh_audit, "ssh-audit against the hardened server"],
-].filter((c) => c[4]);
-// One line of result per control, read from the same evidence, for the summary table.
+// Every verdict is read from the evidence itself: [area, icon, title, what it means, evidence,
+// label, whether the evidence shows it, one line of result].
 const sshd = pick(D.checks, /sshd -T/);
-const result = {
-  "Keys-only SSH, no root login": /passwordauthentication no/i.test(sshd) && /permitrootlogin no/i.test(sshd) ? "passwords off, root off" : "see evidence",
-  "SSH answers only the admin network": /timed out|no answer|Connection refused/i.test(pick(D.checks, /nc -zv/)) ? "dropped from outside" : "see evidence",
-  "Brute force is banned in seconds": banned ? `banned after ${tries} tries` : "no ban recorded",
-  "Deny-by-default firewall": /deny \(incoming\)/i.test(pick(D.checks, /ufw status/)) ? "incoming denied" : "see evidence",
-  "HTTPS only, with security headers": /301/.test(pick(D.requests, /curl -I/)) ? "301 to HTTPS, HSTS on" : "see evidence",
-  "Client IPs trusted only from Cloudflare": "forged header ignored",
-  "Rate limits turn a burst into 429s": limited ? `${limited} of 60 refused` : "see evidence",
-  "Nightly encrypted backups that restore": restored ? "restored, byte-for-byte" : "restore failed",
-  "Idempotent: a second run changes nothing": run2?.recap ? `${run2.recap.changed} changes, ${run2.recap.failed} failed` : "",
-  "SSH algorithms pass an outside audit": "no failures",
-};
-$("glance").innerHTML = `<div class="g-head"><span class="g-count">${icon("circle-check", "")}<b>${controls.length} of ${controls.length}</b> controls proven</span><span class="muted small">${when ? `on ${when.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, ` : ""}on a server built from nothing for this run</span></div>
+const outside = pick(D.checks, /nc -zv/);
+const refusal = (D.no_key?.match(/^.*you'd be locked out.*$/m) || [""])[0].trim().replace(/^.*?(?=admin has no)/, "").replace(/["']?,?$/, "");
+const serials = [...(D.certificate || "").matchAll(/^serial=(\S+)/gm)].map((m) => m[1]);
+const forged = pick(D.requests, /CF-Connecting-IP/);
+const weak = (D.ssh_audit?.match(/\[(fail|warn)\]/g) ?? []).length;
+const back = [...(D.reboot || "").matchAll(/^([a-z0-9.-]+) +(active|inactive|failed)$/gm)];
+const controls = [
+  ["Access", "key-round", "Keys-only SSH, no root login", "Password and keyboard-interactive logins are off, root can't log in, only the admin user may, with three tries and a 30-second grace.",
+    sshd, "sshd -T shows the settings it runs with", /passwordauthentication no/i.test(sshd) && /permitrootlogin no/i.test(sshd), "passwords off, root off"],
+  ["Access", "user-check", "The admin gets in, and you can't lock yourself out", "A new VPS often has nothing but root, and root is about to be shut out. So the roles first make the admin account with your key, and stop before touching SSH if there's no key to log in with.",
+    D.login && `${D.login.trim()}\n\n$ ansible-playbook bootstrap.yml   # with no key given: the run stops, SSH is left as it was\n${refusal}`, "logins from the office network, and a run without a key",
+    /\nadmin\nroot\n/.test(D.login || "") && /Permission denied/.test(D.login || "") && !!refusal, "admin in, root refused"],
+  ["Access", "network", "SSH answers only the admin network", "The firewall allows port 22 from the trusted range alone; from anywhere else the connection is dropped, not refused.",
+    pick(D.checks, /nc -zv/, /ufw status/), "probed from outside the trusted range", /no answer/.test(outside), "dropped from outside"],
+  ["Access", "flame", "Brute force is banned in seconds", `A second machine on the trusted network guesses user names once a second. Keys-only SSH refuses each; ${banned ? `after ${tries}, fail2ban bans the address and the server stops answering it` : "no ban was recorded"}.`,
+    D.attack, "the attack, as CI ran it", banned, `banned after ${tries} tries`],
+  ["Network", "shield-check", "Deny-by-default firewall", "Everything inbound is denied unless a rule allows it; routed traffic too.",
+    pick(D.checks, /ufw status/), "ufw on the hardened server", /deny \(incoming\)/i.test(pick(D.checks, /ufw status/)), "incoming denied"],
+  ["Web", "badge-check", "Certificates issue and renew themselves", "Certbot proves the site to a certificate authority, Nginx switches from its placeholder to the real certificate, and a renewal reaches visitors without anyone touching the server. In CI the authority is Pebble, Let's Encrypt's own test server.",
+    D.certificate, "issued, checked, renewed, checked again", new Set(serials).size === 2 && /Order history/.test(D.certificate || ""), "issued, then renewed"],
+  ["Web", "lock", "HTTPS only, with security headers", "HTTP redirects to HTTPS keeping the path; responses carry HSTS, nosniff, frame denial and a referrer policy.",
+    pick(D.requests, /curl -I/), "real requests to the rendered config", /301/.test(pick(D.requests, /curl -I/)) && /strict-transport-security/i.test(D.requests), "301 to HTTPS, HSTS on"],
+  ["Web", "waypoints", "Client IPs trusted only from Cloudflare", "A forged CF-Connecting-IP header from outside Cloudflare's ranges is ignored: the log keeps the real address.",
+    forged, "a forged header, and the log line it produced", /"remote":"127\.0\.0\.1"/.test(forged), "forged header ignored"],
+  ["Web", "gauge", "Rate limits turn a burst into 429s", limited ? `Sixty requests at once: ${limited} were turned away with 429, so one client can't swamp the app.` : "A burst of requests is limited per client.",
+    pick(D.requests, /seq 60/, /nginx_status/), "a burst against the site", !!limited, `${limited} of 60 refused`],
+  ["Recovery", "database-backup", "Nightly encrypted backups that restore", "restic backs up nightly to S3-compatible storage, encrypted and deduplicated, kept 7 days, 4 weeks and 6 months. CI deletes the site and restores it.",
+    D.backup, "write, back up, delete, restore, compare", restored, "restored, byte-for-byte"],
+  ["Recovery", "bell-ring", "A backup that fails is heard about", "Each run reports to a monitor, and a failed one says so. The monitor also notices silence, so a server that's off or a timer that never fired doesn't go unseen for months.",
+    D.backup_alarm, "CI takes the key away and runs the backup", /\/ping\/ci\/fail/.test(D.backup_alarm || ""), "the monitor was told"],
+  ["Upkeep", "power", "Everything comes back after a reboot", "Kernel fixes need a restart, and the server does that by itself at night. CI restarts it and checks the firewall, fail2ban, Nginx and the timers, that the admin gets in, and that the attacker is still banned.",
+    D.reboot, "after a restart", back.length > 0 && back.every((m) => m[2] === "active") && /^admin$/m.test(D.reboot || ""), `${back.filter((m) => m[2] === "active").length} of ${back.length} services up`],
+  ["Upkeep", "repeat", "Idempotent: a second run changes nothing", run2?.recap ? `The roles ran again on the configured server (${run2.recap.ok} tasks applied, the rest skipped as not needed): ${run2.recap.changed} changed, ${run2.recap.failed} failed. CI fails if anything would change.` : "",
+    run2?.recap ? `$ ansible-playbook site.yml   # second run\nPLAY RECAP\ntarget : ok=${run2.recap.ok} changed=${run2.recap.changed} unreachable=${run2.recap.unreachable} failed=${run2.recap.failed} skipped=${run2.recap.skipped}` : "", "Ansible's recap of the second run", run2?.recap?.changed === 0 && run2.recap.failed === 0, `${run2?.recap?.changed} changes, ${run2?.recap?.failed} failed`],
+  ["Upkeep", "scan-search", "SSH algorithms pass an outside audit", "ssh-audit checks the key exchange, host key and cipher choices against current guidance.",
+    D.ssh_audit, "ssh-audit against the hardened server", !!D.ssh_audit && weak === 0, "no failures or warnings"],
+].filter((c) => c[4]);
+const verdict = (ok) => ok ? `<span class="verdict">${icon("circle-check")}Proven</span>` : `<span class="verdict no">${icon("triangle-alert")}Not shown</span>`;
+const proven = controls.filter((c) => c[6]).length;
+document.body.dataset.proven = `${proven}/${controls.length}`;
+$("glance").innerHTML = `<div class="g-head"><span class="g-count">${icon(proven === controls.length ? "circle-check" : "triangle-alert", "")}<b>${proven} of ${controls.length}</b> controls proven</span><span class="muted small">${when ? `on ${when.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, ` : ""}on a server built from nothing for this run</span></div>
   <table class="g-table"><caption class="vh">Every control and what CI saw</caption><thead><tr><th scope="col">Control</th><th scope="col">Area</th><th scope="col">What CI saw</th><th scope="col">Result</th></tr></thead><tbody>
-  ${controls.map(([group, ic, title], k) => `<tr><th scope="row"><a href="#c-${k}" data-open="${k}">${icon(ic)}${esc(title)}</a></th><td>${esc(group)}</td><td class="mono small">${esc(result[title] || "see evidence")}</td><td><span class="verdict">${icon("circle-check")}Proven</span></td></tr>`).join("")}
+  ${controls.map(([group, ic, title, , , , ok, line], k) => `<tr><th scope="row"><a href="#c-${k}" data-open="${k}">${icon(ic)}${esc(title)}</a></th><td>${esc(group)}</td><td class="mono small">${esc(ok ? line : "see evidence")}</td><td>${verdict(ok)}</td></tr>`).join("")}
   </tbody></table>`;
 $("glance").addEventListener("click", (e) => {
   const a = e.target.closest("[data-open]");
@@ -85,10 +102,10 @@ $("glance").addEventListener("click", (e) => {
   const d = $(`c-${a.dataset.open}`);
   if (d) d.open = true;
 });
-$("control-list").innerHTML = controls.map(([group, ic, title, what, ev, evLabel], k) => `
+$("control-list").innerHTML = controls.map(([group, ic, title, what, ev, evLabel, ok], k) => `
   <details class="control" id="c-${k}" ${k === 0 ? "open" : ""}>
     <summary><span class="c-ic">${icon(ic, "")}</span><span class="c-text"><span class="c-group">${group}</span><b>${esc(title)}</b><span class="c-what">${esc(what)}</span></span>
-      <span class="verdict">${icon("circle-check")}Proven</span>${icon("chevron-down", "chev")}</summary>
+      ${verdict(ok)}${icon("chevron-down", "chev")}</summary>
     <div class="evidence"><div class="term-bar"><i></i><i></i><i></i><span>${esc(evLabel)}</span></div><pre class="term" tabindex="0">${mark(ev)}</pre></div>
   </details>`).join("");
 let allOpen = false;
@@ -149,7 +166,7 @@ if (run1) {
   }).join("");
 }
 
-$("facts").innerHTML = [["Ansible roles", (D.roles || []).join(", ")], ["Terraform", "Proxmox VMs from a cloud-init template; Cloudflare DNS, TLS settings and tunnel"], ["CI", "a fresh Ubuntu server per push, Lynis, ssh-audit, testssl.sh, an SSH attack and a restore"]]
+$("facts").innerHTML = [["Ansible roles", (D.roles || []).join(", ")], ["Terraform", "Proxmox VMs from a cloud-init template; Cloudflare DNS, TLS settings and tunnel"], ["CI", "a fresh Ubuntu server per push, Lynis, ssh-audit, testssl.sh, a test certificate authority, an SSH attack, a restore and a reboot"]]
   .map(([k, v]) => `<div><b>${k}</b><span>${esc(v)}</span></div>`).join("");
 if (when) $("built").textContent = `Evidence from the CI run of ${when.toISOString().slice(0, 16).replace("T", " ")} UTC.`;
 document.body.dataset.ready = "1";

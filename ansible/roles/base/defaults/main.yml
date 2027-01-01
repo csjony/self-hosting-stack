@@ -1,4 +1,9 @@
 ---
+# The public keys that open the admin account (admin_user, in group_vars).
+base_admin_ssh_keys: "{{ admin_ssh_keys | default([]) }}"
+# When an update needs a reboot (a new kernel), the server does it at this time.
+# Empty: never by itself.
+base_reboot_time: "04:30"
 base_packages:
   - openssh-server
   - ufw

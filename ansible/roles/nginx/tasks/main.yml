@@ -70,8 +70,31 @@
   loop: "{{ nginx_sites }}"
   notify: Reload nginx
 
+- name: Answer only for the names configured here
+  ansible.builtin.template:
+    src: default.conf.j2
+    dest: /etc/nginx/conf.d/02-default.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload nginx
+
+# With Cloudflare in front, the base role opens these ports to its ranges alone.
+- name: Open HTTP and HTTPS
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: ["80", "443"]
+  when: not base_web_only_from_cloudflare | default(false)
+
 - name: Keep Nginx running
   ansible.builtin.service:
     name: nginx
     state: started
     enabled: true
+
+# Certbot comes next, and Let's Encrypt asks this Nginx for the answer to its challenge, so
+# the new sites must be live now rather than at the end of the play.
+- name: Load the new settings now
+  ansible.builtin.meta: flush_handlers

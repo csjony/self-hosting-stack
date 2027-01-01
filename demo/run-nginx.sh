@@ -93,8 +93,8 @@ site=(--noproxy '*' --connect-to www.example.com:80:127.0.0.1:8080 --connect-to 
   codes="$(for _ in $(seq 60); do curl "${site[@]}" -o /dev/null -w '%{http_code}\n' "https://www.example.com/" & done; wait)"
   echo "$codes" | sort | uniq -c | sed -E 's/^ +//; s/^([0-9]+) ([0-9]+)/\2: \1 requests/'
   echo
-  echo "\$ curl https://www.example.com/nginx_status   # from the server itself; anyone else gets 403"
-  curl -s --noproxy '*' --connect-to www.example.com:443:127.0.0.1:8443 -k "https://www.example.com/nginx_status"
+  echo "\$ curl http://127.0.0.1:8081/nginx_status   # answers on the server itself only"
+  curl -s --noproxy '*' "http://127.0.0.1:8081/nginx_status"
 } > "$out" 2>&1
 
 cat "$out"

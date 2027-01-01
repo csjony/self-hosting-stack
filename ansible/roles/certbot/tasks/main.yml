@@ -1,29 +1,47 @@
 ---
 - name: Install Certbot
   ansible.builtin.apt:
-    name: certbot
+    name: "{{ ['certbot'] + (['python3-certbot-dns-cloudflare'] if certbot_cloudflare_token else []) }}"
     state: present
 
 - name: Check the contact email is set
   ansible.builtin.assert:
     that: certbot_email | length > 0
-    fail_msg: Set certbot_email so Let's Encrypt can warn about expiring certificates.
+    fail_msg: Set certbot_email, the contact address for the Let's Encrypt account.
 
-- name: Issue a certificate for each site (HTTP-01 through the Nginx webroot)
+- name: The DNS token, readable by root only
+  ansible.builtin.copy:
+    dest: /etc/letsencrypt/cloudflare.ini
+    content: "dns_cloudflare_api_token = {{ certbot_cloudflare_token }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: certbot_cloudflare_token | length > 0
+
+- name: Issue a certificate for each site
   ansible.builtin.command:
-    argv: >-
-      {{ ['certbot', 'certonly', '--webroot', '-w', '/var/www/acme', '-d', item.server_name,
-          '--email', certbot_email, '--agree-tos', '--non-interactive', '--keep-until-expiring']
-         + (['--staging'] if certbot_staging else []) }}
+    argv: "{{ certbot_command }}"
     creates: "/etc/letsencrypt/live/{{ item.server_name }}/fullchain.pem"
+  vars:
+    certbot_proof: >-
+      {{ ['--dns-cloudflare', '--dns-cloudflare-credentials', '/etc/letsencrypt/cloudflare.ini']
+         if certbot_cloudflare_token else ['--webroot', '-w', '/var/www/acme'] }}
+    certbot_command: >-
+      {{ ['certbot', 'certonly', '-d', item.server_name] + certbot_proof
+         + ['--email', certbot_email, '--agree-tos', '--non-interactive', '--keep-until-expiring']
+         + (['--staging'] if certbot_staging else [])
+         + (['--server', certbot_server] if certbot_server else []) }}
   loop: "{{ nginx_sites }}"
+  loop_control:
+    label: "{{ item.server_name }}"
 
 - name: Reload Nginx after each renewal
   ansible.builtin.copy:
     dest: /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
     content: |
       #!/bin/sh
-      nginx -t && systemctl reload nginx
+      nginx -t -q && systemctl reload nginx
     owner: root
     group: root
     mode: "0755"

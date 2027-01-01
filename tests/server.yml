@@ -1,0 +1,19 @@
+---
+# What the CI server gets instead of the example values in group_vars. Datadog and the
+# Cloudflare tunnel need accounts, so they have no key here and their roles step aside.
+ssh_allowed_cidrs:
+  - 10.0.0.0/8
+base_web_only_from_cloudflare: false
+# Pebble, Let's Encrypt's own small test server, plays the certificate authority.
+certbot_server: https://pebble:14000/dir
+certbot_cloudflare_token: ""
+# A throwaway password for the CI repository, with characters a shell would trip over; a
+# real server keeps its own in Ansible Vault.
+backup_password: ci-only $HOME 'not' a secret
+backup_repository: /var/backups/restic
+backup_environment: {CI_ONLY_NOTE: "quoted $HOME; safely"}
+backup_paths: [/etc, /var/www]
+backup_ping_url: http://127.0.0.1:9100/ping/ci
+nginx_sites:
+  - server_name: www.example.com
+    upstream: http://127.0.0.1:3000

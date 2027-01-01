@@ -11,4 +11,11 @@ backup_exclude: ["/home/*/.cache", "*.tmp"]
 # Run before each backup, e.g. a database dump into a backed-up folder.
 backup_pre_commands: []
 backup_schedule: "*-*-* 02:30:00"
+# A dead man's switch (Healthchecks.io, or your own): called after every run, with /fail added
+# when it failed. Empty: failures only show in the journal and the unit's state.
+backup_ping_url: ""
+# Whether this server may thin out old backups. Anyone who takes over a server can use its key:
+# give it a key that can only add, set this to false, and prune from a machine you trust, and
+# they can't destroy the backups too.
+backup_prune: true
 backup_keep: {daily: 7, weekly: 4, monthly: 6}

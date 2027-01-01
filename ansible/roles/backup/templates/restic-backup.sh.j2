@@ -4,12 +4,28 @@
 # the stored data so a broken repository is noticed before a restore is ever needed.
 set -euo pipefail
 set -a; . /etc/restic/restic.env; set +a
+{% if backup_ping_url %}
+
+# Tell the monitor how it went. It also notices when it hears nothing at all, which is how a
+# server that is off, or a timer that never ran, comes to light.
+report() {
+  local code=$?
+  [[ $code -eq 0 ]] && result="" || result="/fail"
+  curl -fsS -m 10 --retry 3 -o /dev/null {{ backup_ping_url | quote }}"$result" || echo "could not reach the monitor" >&2
+  exit "$code"
+}
+trap report EXIT
+{% endif %}
 
 {% for cmd in backup_pre_commands %}
 {{ cmd }}
 {% endfor %}
+# A backup cut short by a crash leaves a lock behind; this clears only dead ones.
+restic unlock
 restic backup --files-from /etc/restic/include --exclude-file /etc/restic/exclude \
   --one-file-system --tag nightly --host "$(hostname)"
+{% if backup_prune %}
 restic forget --tag nightly --prune \
   --keep-daily {{ backup_keep.daily }} --keep-weekly {{ backup_keep.weekly }} --keep-monthly {{ backup_keep.monthly }}
+{% endif %}
 restic check --read-data-subset=5%

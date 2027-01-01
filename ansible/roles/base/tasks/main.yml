@@ -31,9 +31,58 @@
     content: |
       APT::Periodic::Update-Package-Lists "1";
       APT::Periodic::Unattended-Upgrade "1";
+      {% if base_reboot_time %}
+      // A kernel fix only counts after a reboot; this happens only when one is needed.
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "{{ base_reboot_time }}";
+      {% endif %}
     owner: root
     group: root
     mode: "0644"
+
+# A new VPS usually gives you root and nothing else, and the SSH settings below shut root
+# out. So the account that replaces it is made first, and the run stops here if nobody
+# could log in with it.
+- name: The admin account (its password is locked; it logs in with a key)
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    shell: /bin/bash
+    groups: sudo
+    append: true
+    password_lock: true
+  register: base_admin
+
+- name: Keys that may log in as the admin
+  ansible.posix.authorized_key:
+    user: "{{ admin_user }}"
+    key: "{{ base_admin_ssh_keys | join('\n') }}"
+  when: base_admin_ssh_keys | length > 0
+
+- name: Let the admin use sudo (there is no password to ask for)
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/10-admin
+    content: |
+      {{ admin_user }} ALL=(ALL:ALL) NOPASSWD: ALL
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: Look for a key the admin can log in with
+  ansible.builtin.command:
+    argv: [grep, -cE, "^[^#]*(ssh-|ecdsa-|sk-)", "{{ base_admin.home }}/.ssh/authorized_keys"]
+  register: base_admin_keys
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Stop before SSH is closed to everyone
+  ansible.builtin.assert:
+    that: base_admin_keys.stdout | default('0', true) | int > 0
+    fail_msg: >-
+      {{ admin_user }} has no SSH key on this server, and the next step turns off root and
+      password logins: you'd be locked out. Put your public key in admin_ssh_keys.
+    quiet: true
 
 # sshd -t (the check below) needs this, and on Ubuntu 24.04 it only appears once sshd has
 # started, which socket activation delays until the first connection.
